@@ -22,7 +22,7 @@ from schema import (
 )
 from store.sqlite_store import SqliteStore
 
-_PLANNER_PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "planner_v1.txt"
+_PLANNER_PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "planner_v2.txt"
 _REPAIR_PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "repair_v1.txt"
 
 
@@ -143,11 +143,14 @@ def run_case(
     case_id: str,
     *,
     write_trace: bool = True,
+    trace_subdir: str = "samples",
+    model_override: list[str] | None = None,
 ) -> AgentResult:
     """Pack evidence, run 1 reasoning call + up to 2 repairs, validate, and save trace."""
     packet, ledger = pack_case_evidence(store, llm_client, cfg, case_id)
     sys_prompt = _PLANNER_PROMPT_PATH.read_text(encoding="utf-8")
     evidence_str = _compact_packet_for_prompt(packet)
+    primary_models = model_override or cfg.workhorse_models
 
     models_used: list[str] = []
     in_tok = 0
@@ -185,9 +188,9 @@ def run_case(
         except Exception as exc:
             return None, f"JSON/schema parse error: {exc} | raw={resp.text[:300]}"
 
-    # Primary single-pass reasoning call on workhorse pool.
+    # Primary single-pass reasoning call on workhorse pool (or model_override).
     base_prompt = f"CASE EVIDENCE PACKET:\n{evidence_str}\n\nProduce the campaign plan JSON now."
-    plan, raw_text = _call(cfg.workhorse_models, base_prompt)
+    plan, raw_text = _call(primary_models, base_prompt)
 
     repair_attempts = 0
     used_fallback = False
@@ -210,7 +213,7 @@ def run_case(
             + repair_tpl.format(errors=err_block)
         )
         if repair_attempts == 1:
-            plan, raw_text = _call(cfg.workhorse_models, repair_prompt)
+            plan, raw_text = _call(primary_models, repair_prompt)
         else:
             plan, raw_text = _call(cfg.strong_models, repair_prompt, nb=cfg.strong_nonblocking_fallback)
 
@@ -238,12 +241,12 @@ def run_case(
     )
 
     if write_trace:
-        trace_dir = cfg.repo_root / "code" / "traces"
+        trace_dir = cfg.repo_root / "code" / "traces" / trace_subdir
         trace_dir.mkdir(parents=True, exist_ok=True)
         trace_payload = {
             "case_id": case_id,
             "as_of": packet.as_of,
-            "prompt_version": "planner_v1",
+            "prompt_version": "planner_v2",
             "models_used": models_used,
             "repair_attempts": repair_attempts,
             "used_fallback": used_fallback,

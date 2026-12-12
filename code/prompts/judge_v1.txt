@@ -1,0 +1,9 @@
+Evaluate this marketing campaign plan against the provided as_of-filtered evidence.
+
+Return ONLY valid JSON with:
+- `comparison_validity_score` (1-5): Are completed A/B findings accurate, confounders noted, and proposed tests isolating one variable with budget/deadline checks when specified? (5 if N/A and correctly empty)
+- `creative_grounding_score` (1-5): Do creative recommendations cite real timestamps/copy/visual facts from evidence? (5 if N/A and correctly empty)
+- `rationale_coherence_score` (1-5): Does the rationale clearly explain funded picks, rejected/pending options, and secondary limit?
+- `failsafe_calibration_score` (1-5): Was unsupported/pending/cap-blocked budget left unallocated appropriately?
+- `overall_pass` (bool): true if scores are >= 3 and no unsupported claim is made.
+- `verdict_note` (str): 1-2 concise sentences explaining the verdict.

@@ -143,8 +143,8 @@ def test_repair_loop_recovers_after_one_validation_failure(tmp_path: Path) -> No
         LLMResponse(text=json.dumps(good_plan), parsed=good_plan, model="gemini-3.5-flash-lite", input_tokens=120, output_tokens=60),
     ]
 
-    res = run_case(store, mock_llm, cfg, "case_01", write_trace=True)
+    res = run_case(store, mock_llm, cfg, "case_01", write_trace=True, trace_subdir="samples")
     assert res.validation.ok
     assert res.repair_attempts == 1
     assert res.used_fallback is False
-    assert (tmp_path / "code" / "traces" / "case_01.json").exists()
+    assert (tmp_path / "code" / "traces" / "samples" / "case_01.json").exists()

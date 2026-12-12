@@ -3,7 +3,7 @@
 > The coding agent updates this after every task. Status: `[ ]` todo, `[~]` in progress, `[x]` done and verified.
 > Rule: one phase at a time. After each phase, stop and wait for the user.
 
-## Current phase: 3
+## Current phase: 4
 
 ## Phase 0 — Recon (no code)
 - [x] Read `PROJECT_CONTEXT.md`, `AGENTS.md`, `problem_statement.md`, `dataset/output_json.md`, `SUBMISSION.md`, `agent_trace_instructions.md`
@@ -39,9 +39,19 @@
 - [x] CLI `--prewarm-media`, `--samples`, `--case-id`, `--scored` + checkpointing (`code/main.py`)
 - [x] Dev-only 37-sample benchmark (`code/evaluation/sample_benchmark.py`): 37/37 hard-pass, 34/37 exact allocs
 
-## Phase 4 — Hardening & prompt refinement (before Phase 5 evaluator)
-- [ ] Refine prompt/validator for runner-up allocation under caps, `net_value_per_dollar`, and `proposed` test / creative rec recall (target >=36/37 on dev)
-- [ ] Test D10 free-text `net_value` & `incentive_cost_usd` extraction on representative scored cases before Phase 6
+## Phase 4 — Hardening, Pre-Flight Checks, and Full Evaluator
+- [x] Diagnosed `case_17` (per-scope `ad_limit` isolation) + hardened `planner_v2.txt` & `packer.py` (marginal efficiency ordering, cap waterfalling, mandatory `comparisons_json`/`creative_recommendations_json` checklist) -> 35/37 exact allocs, 6/7 comparisons, 7/7 creative recs
+- [x] Separated trace dirs (`code/traces/samples/` vs `code/traces/scored/`)
+- [x] 5-sample `gemini-3.1-flash-lite` parity check (5/5 hard-ok, 5/5 exact allocs)
+- [x] Verified all 16/16 scored D10 free-text contribution extractions (`active_ad_limits` + `question`)
+- [x] Built full Evaluator (`checks_hard.py`, `adversarial.py`, `judge.py`, `evaluator.py`, `main.py`, `judge_v1.txt`) + mocked unit tests (`20/20` passing)
+- [x] Ran Evaluator on 37 samples: 37/37 hard/temporal/grounding, 3/3 adversarial, 11/12 Gemma 4 judge -> wrote `evaluation.md` & `usage_report.md`
+
+## Phase 5 — Full 500-case Scored Run, Scored Eval, & Packaging (Next)
+- [ ] Make bare `python code/main.py` default to `--scored` per `README.md` / `SUBMISSION.md`
+- [ ] Run `--scored` across all 500 requests -> root `output.csv` (re-validate 500 rows)
+- [ ] Run Evaluator (`--scored --judge-limit 40`) -> final `evaluation.md` & `usage_report.md`
+- [ ] Model comparison / ablations / failure analysis / `code/README.md` + `code.zip` & `chat_transcript.zip` packaging
 
 ## Phase 5 — Evaluator
 - [ ] Hard-constraint checks

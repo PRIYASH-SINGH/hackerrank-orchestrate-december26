@@ -3,11 +3,13 @@ Exists so no tool or agent loop can ever retrieve evidence reported after a requ
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import csv
 import datetime as dt
 import re
 import sqlite3
 from pathlib import Path
+from typing import Iterator
 
 from store.models import (
     AbTestArm,
@@ -47,14 +49,18 @@ class SqliteStore:
         self._briefs_cache: dict[str, CampaignBrief] | None = None
         self._requests_cache: dict[str, MarketingRequest] | None = None
 
-    def _connect_ro(self, db_filename: str) -> sqlite3.Connection:
-        """Open a SQLite file in strict read-only URI mode."""
+    @contextmanager
+    def _connect_ro(self, db_filename: str) -> Iterator[sqlite3.Connection]:
+        """Open a SQLite file in strict read-only URI mode and always close the handle."""
         db_path = (self.dataset_dir / db_filename).resolve()
         if not db_path.exists():
             raise FileNotFoundError(f"SQLite file not found: {db_path}")
         conn = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True)
         conn.row_factory = sqlite3.Row
-        return conn
+        try:
+            yield conn
+        finally:
+            conn.close()
 
     def load_requests(self, sample: bool = False) -> list[MarketingRequest]:
         """Load scored (marketing_requests.csv) or sample (sample_marketing_requests.csv) rows."""

@@ -101,11 +101,12 @@ Solution README must explain: setup, commands to reproduce `output.csv` and eval
 
 Evidence after `as_of`; secondary metric still inside its observation window (pending, not zero); ineligible ads/placements; scope caps and per-ad limits; engagement leader differing from objective leader; non-comparable A/B arms and small samples; competitor ads in the catalog; exact budget reconciliation; creative details that change the recommendation; 500 cases means cost, latency and retries matter.
 
-## 12. Status (updated after Phase 3)
+## 12. Status (updated after Phase 4)
 
-- **Phase 0 (`faa7b03`), Phase 1 (`a9cb09a`), Phase 2 (`e93532c`), and Phase 3 (Agent Core, Validator, Repair Loop, & 37-Sample Dev Benchmark) are COMPLETE.**
-- **Adjustments & results**: `strong_models` = `["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash"]` (60 RPD, `gemini-3.5-flash` non-blocking 4th fallback); `inspect_creative` cached by normalized `media_paths` (`80` unique visual media prewarmed, `0` fallbacks); `decision_metrics_json` attached from deterministic `packer.py` (`D16`); 37-sample dev scorecard: **37/37 hard-constraint pass, 34/37 exact allocation match, 37/37 metrics match, $1.35 unallocated MAE, 4/7 comparisons & creative-rec coverage, 0 fallbacks**.
-- **Next**: Phase 4 prompt tightening (runner-up allocation under caps, `net_value_per_dollar`, proposed tests/creative-rec recall) -> Phase 5 Evaluator -> Phase 6 500-case scored run.
+- **Phases 0–4 are COMPLETE.**
+- **Phase 4 hardening & pre-flight**: `planner_v2.txt` + `packer.py` hardened (marginal efficiency ordering, cap waterfalling, per-`(scope_id, ad_id)` cap isolation from `case_17`, mandatory comparisons/creative checklist); traces separated into `code/traces/samples/` and `code/traces/scored/`. Updated 37-sample scorecard: **37/37 hard-pass, 35/37 exact allocs, 36/37 pair match, 37/37 metrics, 6/7 comparisons, 7/7 creative recs, $4.16 MAE**. `gemini-3.1-flash-lite` 5-sample parity: **5/5 hard-ok, 5/5 exact allocs**. All **16/16** scored D10 extractions verified after passing `active_ad_limits` into `_extract_d10_terms`.
+- **Phase 4 Evaluator (`code/evaluation/`)**: `checks_hard.py` (37/37 hard/temporal/grounding), `adversarial.py` (3/3 passed), `judge.py` (`gemma-4-31b-it`, 11/12 passed), `evaluator.py`, `main.py`; 20/20 mocked pytest tests passing. Note: in Phase 5, make bare `python code/main.py` default to `--scored` to match `README.md` / `SUBMISSION.md`.
+- **Next**: Phase 5 (500-case scored run -> root `output.csv`, full scored evaluation, packaging).
 - Read order for a new AI: this file -> `AGENTS.md` -> `docs/DATA_NOTES.md` -> `problem_statement.md` -> `dataset/output_json.md` -> `project-docs/PLAN.md` -> `TASKS.md` -> `DECISIONS.md`. Then confirm to the owner what you understood and stop.
 
 ### Phase 0 findings (details in `docs/DATA_NOTES.md`)

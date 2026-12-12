@@ -84,6 +84,7 @@ def _extract_d10_terms(
     question: str,
     candidate_ads: list[dict[str, Any]],
     incentive_cost_usd: float | None,
+    active_ad_limits: list[dict[str, Any]] | None = None,
 ) -> D10ExtractedTerms | None:
     """Use cached structured-JSON LLM call to extract D10 per-ad contribution terms (no regex)."""
     if llm_client is None:
@@ -92,6 +93,7 @@ def _extract_d10_terms(
     user_prompt = (
         f"Request incentive_cost_usd: {incentive_cost_usd}\n"
         f"Question:\n{question}\n\n"
+        f"Active ad limits:\n{active_ad_limits or []}\n\n"
         f"Candidate ads:\n{candidate_ads}"
     )
     resp = llm_client.generate_with_fallback(
@@ -159,7 +161,12 @@ def pack_case_evidence(
             if c.get("ad_source") == "campaign"
         ]
         d10_terms = _extract_d10_terms(
-            llm_client, cfg, req_ctx["question"], ad_meta, req_ctx["incentive_cost_usd"]
+            llm_client,
+            cfg,
+            req_ctx["question"],
+            ad_meta,
+            req_ctx["incentive_cost_usd"],
+            active_ad_limits=lim_res["active_limits"],
         )
     d10_by_ad = {t.ad_id: t for t in (d10_terms.per_ad_terms if d10_terms else [])}
 
@@ -269,8 +276,11 @@ def pack_case_evidence(
         upc_lim = upcoming_lim_map.get((sid, aid))
         scope_cap = s_info.get("max_spend_usd")
         effective_max = scope_cap
+        ad_limit_below_scope_cap = False
         if act_lim is not None:
             lim_val = float(act_lim["max_spend_usd"])
+            if scope_cap is None or lim_val < float(scope_cap):
+                ad_limit_below_scope_cap = True
             effective_max = lim_val if effective_max is None else min(effective_max, lim_val)
 
         candidate_metrics.append(
@@ -282,6 +292,7 @@ def pack_case_evidence(
                 "eligible": s_info.get("eligible") == 1,
                 "scope_max_spend_usd": scope_cap,
                 "active_ad_limit_usd": act_lim["max_spend_usd"] if act_lim else None,
+                "ad_limit_below_scope_cap": ad_limit_below_scope_cap,
                 "upcoming_ad_limit": upc_lim,
                 "effective_max_allocation_usd": effective_max,
                 "delivery_ids": dids,

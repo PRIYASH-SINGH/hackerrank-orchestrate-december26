@@ -1,4 +1,4 @@
-Extract the per-ad economic terms stated in the client's request `question`.
+Extract the per-ad economic terms stated in the client's request `question` OR in `active_ad_limits` (`reason` and `max_spend_usd`).
 
 Return ONLY JSON matching the schema:
 - `per_ad_terms`: list of `{ad_id, signed_contribution_per_order_usd, reservation_price_usd}`
@@ -6,6 +6,7 @@ Return ONLY JSON matching the schema:
 - `notes`: short explanation of extracted terms
 
 Rules:
-- Only extract numbers explicitly stated in `question` or `candidate_ads` metadata. Do not invent values.
-- If the request states a single per-ad signed contribution (e.g., "$22 per qualifying unit for ad_09 and $25 for ad_11"), map each `ad_id` accurately.
-- If reservation prices per ad/placement are stated in `question` (full-budget alternatives), include `reservation_price_usd`; otherwise set it to `null`.
+- Only extract numbers explicitly stated in `question` or `active_ad_limits`. Do not invent values.
+- When `active_ad_limits` states signed finance terms for a full booking/reservation (e.g. "full $135 booking. Contribution is $9.20 per qualifying order"), extract BOTH `signed_contribution_per_order_usd` (e.g. `9.20`) AND `reservation_price_usd` (e.g. `135.0`).
+- When `question` states per-ad signed contribution (e.g., "$22 per qualifying unit for ad_09 and $25 for ad_11"), map each `ad_id` accurately.
+- If no reservation price is stated for an ad, set `reservation_price_usd` to `null`.

@@ -144,7 +144,14 @@ def _run_batch(
             continue
 
         try:
-            res: AgentResult = run_case(store, client, cfg, req.case_id, write_trace=True)
+            res: AgentResult = run_case(
+                store,
+                client,
+                cfg,
+                req.case_id,
+                write_trace=True,
+                trace_subdir="samples" if sample else "scored",
+            )
             ordered_rows.append(res.row)
             total_live_calls += res.api_calls_live
             total_in += res.input_tokens
@@ -168,7 +175,8 @@ def _run_batch(
             )
             print(
                 f"[{idx}/{len(reqs)}] {req.case_id}: ok={res.validation.ok} "
-                f"repairs={res.repair_attempts} fallback={res.used_fallback} live_calls={res.api_calls_live}"
+                f"repairs={res.repair_attempts} fallback={res.used_fallback} live_calls={res.api_calls_live}",
+                flush=True,
             )
         except Exception as exc:
             print(f"[{idx}/{len(reqs)}] {req.case_id}: ERROR {type(exc).__name__}: {exc}")
@@ -203,7 +211,9 @@ def main(argv: list[str] | None = None) -> int:
         return _prewarm_media(store, client, cfg)
 
     if args.case_id:
-        res = run_case(store, client, cfg, args.case_id, write_trace=True)
+        sample_ids = {r.case_id for r in store.load_requests(sample=True)}
+        subdir = "samples" if args.case_id in sample_ids else "scored"
+        res = run_case(store, client, cfg, args.case_id, write_trace=True, trace_subdir=subdir)
         print(json.dumps(res.model_dump(), ensure_ascii=False, indent=2))
         return 0 if res.validation.ok else 1
 

@@ -63,6 +63,24 @@ def _schema_key(schema: type[BaseModel] | dict[str, Any] | None) -> Any:
     return schema
 
 
+def _parse_json_lenient(text: str) -> Any:
+    """Parse JSON from model output, tolerating markdown fences or trailing text after the first object."""
+    cleaned = text.strip()
+    try:
+        return json.loads(cleaned)
+    except json.JSONDecodeError:
+        pass
+    decoder = json.JSONDecoder()
+    for idx, ch in enumerate(cleaned):
+        if ch in ("{", "["):
+            try:
+                obj, _ = decoder.raw_decode(cleaned[idx:])
+                return obj
+            except json.JSONDecodeError:
+                continue
+    return None
+
+
 def _is_retryable_error(exc: Exception) -> bool:
     msg = str(exc).lower()
     return any(
@@ -83,7 +101,10 @@ class GeminiClient:
     ) -> None:
         if not api_key and sdk_client is None:
             raise ValueError("Missing Gemini API key (set API_KEY or GEMINI_API_KEY in root .env)")
-        self._sdk = sdk_client or genai.Client(api_key=api_key)
+        self._sdk = sdk_client or genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(timeout=60_000),
+        )
         self.cache_dir = Path(cache_dir)
         self.resp_cache_dir = self.cache_dir / "llm_cache"
         self.resp_cache_dir.mkdir(parents=True, exist_ok=True)
@@ -186,10 +207,7 @@ class GeminiClient:
         text = getattr(resp, "text", None) or ""
         parsed: Any = None
         if response_schema is not None and text:
-            try:
-                parsed = json.loads(text)
-            except json.JSONDecodeError:
-                parsed = None
+            parsed = _parse_json_lenient(text)
 
         out = LLMResponse(text=text, parsed=parsed, model=model, input_tokens=in_tok, output_tokens=out_tok, cached=False)
         cpath.write_text(json.dumps(out.model_dump(exclude={"cached"}), ensure_ascii=False), encoding="utf-8")
