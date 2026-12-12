@@ -6,11 +6,11 @@
 ## Current phase: 0
 
 ## Phase 0 — Recon (no code)
-- [ ] Read `PROJECT_CONTEXT.md`, `AGENTS.md`, `problem_statement.md`, `dataset/output_json.md`, `SUBMISSION.md`, `agent_trace_instructions.md`
-- [ ] Inspect every SQLite file (tables, columns, joins, nulls, date ranges), both request CSVs, `campaign_briefs/`, `media/`
-- [ ] Compare `sample_output.csv` plans against the evidence
-- [ ] Write `docs/DATA_NOTES.md` (schemas, joins, nulls, date ranges, exact output columns/enums)
-- [ ] List open questions
+- [x] Read `PROJECT_CONTEXT.md`, `AGENTS.md`, `problem_statement.md`, `dataset/output_json.md`, `SUBMISSION.md`, `agent_trace_instructions.md`
+- [x] Inspect every SQLite file (tables, columns, joins, nulls, date ranges), both request CSVs, `campaign_briefs/`, `media/`
+- [x] Compare `sample_output.csv` plans against the evidence
+- [x] Write `docs/DATA_NOTES.md` (schemas, joins, nulls, date ranges, exact output columns/enums)
+- [x] List open questions
 - [ ] User confirms notes
 
 ## Phase 1 — Skeleton and data layer
