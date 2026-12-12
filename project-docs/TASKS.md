@@ -1,0 +1,68 @@
+# TASKS.md
+
+> The coding agent updates this after every task. Status: `[ ]` todo, `[~]` in progress, `[x]` done and verified.
+> Rule: one phase at a time. After each phase, stop and wait for the user.
+
+## Current phase: 0
+
+## Phase 0 — Recon (no code)
+- [ ] Read `PROJECT_CONTEXT.md`, `AGENTS.md`, `problem_statement.md`, `dataset/output_json.md`, `SUBMISSION.md`, `agent_trace_instructions.md`
+- [ ] Inspect every SQLite file (tables, columns, joins, nulls, date ranges), both request CSVs, `campaign_briefs/`, `media/`
+- [ ] Compare `sample_output.csv` plans against the evidence
+- [ ] Write `docs/DATA_NOTES.md` (schemas, joins, nulls, date ranges, exact output columns/enums)
+- [ ] List open questions
+- [ ] User confirms notes
+
+## Phase 1 — Skeleton and data layer
+- [ ] Project layout, venv, `requirements.txt`
+- [ ] SQLite access layer with `as_of` enforced + test proving no later row is returned
+- [ ] Pydantic models
+- [ ] `schema.py` + `validate_output_row()`
+- [ ] `config.py` (env-based)
+- [ ] `--dry-run` prints data counts
+
+## Phase 2 — Tools
+- [ ] `get_brief` / `get_request_context` / `get_scope`
+- [ ] `query_delivery` / `query_outcomes` / `query_secondary`
+- [ ] `get_ad_limits`
+- [ ] `get_ab_results` / `compare_arms`
+- [ ] `inspect_creative` / `get_video_segments`
+- [ ] `propose_test`
+- [ ] Tool unit tests pass
+
+## Phase 3 — Agent loop
+- [ ] System prompt file (versioned)
+- [ ] Tool-calling loop + ledger
+- [ ] Required-evidence checklist
+- [ ] Tool-call cap + fallback
+- [ ] One request traced end to end
+
+## Phase 4 — Decision and validation
+- [ ] Structured plan model
+- [ ] Validator (eligibility, caps/limits, budget to the cent, schema, citations, as_of)
+- [ ] Repair pass + safe fallback
+- [ ] Render to `output.csv` columns
+
+## Phase 5 — Evaluator
+- [ ] Hard-constraint checks
+- [ ] Evidence-coverage and grounding checks
+- [ ] LLM judge for comparison validity (+ 10 hand-checked verdicts)
+- [ ] Labeled-row accuracy with dev/holdout split
+- [ ] Adversarial tests (guardrail breach, immature data, tiny sample, metric swap)
+- [ ] One command writes `evaluation/evaluation.md` and `evaluation/usage_report.md`
+- [ ] Temporal-integrity check (no evidence after `as_of`)
+
+## Phase 6 — Full run
+- [ ] Resumable run over all 500 cases (cache, concurrency limit, retries, cost tracking)
+- [ ] Root `output.csv` re-validated, exactly 500 rows
+
+## Phase 7 — Hardening and docs
+- [ ] Model comparison (>= 2 models) with cost/latency
+- [ ] Ablations
+- [ ] Failure analysis of 5 worst cases
+- [ ] Solution README in `code/`, final `DECISIONS.md`
+- [ ] `code.zip`, `chat_transcript.zip` (log.txt + agent-trace.zip) per `SUBMISSION.md`
+- [ ] Packaging checklist from `PLAN.md` section 6
+
+## Blockers / notes
+-
