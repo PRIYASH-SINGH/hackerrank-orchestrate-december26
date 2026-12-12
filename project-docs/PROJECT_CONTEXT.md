@@ -97,25 +97,47 @@ Solution README must explain: setup, commands to reproduce `output.csv` and eval
 - **Evaluator**: hard-constraint checks, temporal-integrity checks, trace/evidence-coverage checks, grounding checks, LLM judge for comparison validity, comparison to the 37 sample plans (dev data only), adversarial perturbation tests, plus a usage/cost report.
 - Language: Python 3.11+. Details and phases: `project-docs/PLAN.md`.
 
-## 11. Known risks and traps [Unverified until Phase 0]
+## 11. Known risks and traps [Confirmed in Phase 0; see docs/DATA_NOTES.md]
 
 Evidence after `as_of`; secondary metric still inside its observation window (pending, not zero); ineligible ads/placements; scope caps and per-ad limits; engagement leader differing from objective leader; non-comparable A/B arms and small samples; competitor ads in the catalog; exact budget reconciliation; creative details that change the recommendation; 500 cases means cost, latency and retries matter.
 
-## 12. Status and what to do next
+## 12. Status (updated after Phase 0)
 
-- Done: repo forked; planning docs written (PLAN v2, PRD, ARCHITECTURE, TASKS, DECISIONS, AGENTS additions).
-- **Current phase: 0 (recon, no code).** Read in this order: this file -> `AGENTS.md` -> `problem_statement.md` -> `dataset/output_json.md` -> `SUBMISSION.md` -> `agent_trace_instructions.md` -> `project-docs/PLAN.md`. Then inspect all SQLite files and the CSVs and write `docs/DATA_NOTES.md`. Stop and wait for the owner.
+- **Phase 0 (recon) is COMPLETE.** Commit `faa7b03`. `docs/DATA_NOTES.md` is written, Phase 0 boxes are ticked in `project-docs/TASKS.md`, and an append-only `log.txt` exists. No agent code has been written.
+- **Phase 1 has NOT started.** Do not start it until the owner says go. Work one phase at a time (see `project-docs/PLAN.md`).
+- Read order for a new AI: this file -> `AGENTS.md` -> `docs/DATA_NOTES.md` -> `problem_statement.md` -> `dataset/output_json.md` -> `project-docs/PLAN.md` -> `TASKS.md` -> `DECISIONS.md`. Then confirm to the owner what you understood and stop.
 
-## 13. Open questions (resolve in Phase 0 or ask the owner)
+### Phase 0 findings (details in `docs/DATA_NOTES.md`)
+- Data verified: 500 scored requests, 37 sample requests/outputs, 30 briefs (`.md`), 88 media files (60 `.jpg`, 28 `.mp4`; 6 carousels delimited by `\n`; 8 text-only ads), 8 SQLite tables, 0 orphan foreign keys. 45 `case_scopes` rows with `case_id IS NULL` are peer scopes.
+- `marketing_requests.csv` is a CSV; briefs are Markdown; evidence tables are SQLite.
+- **Future rows exist and must be filtered:** `reported_on > as_of` appears in `outcome_reports` (54), `secondary_reports` (71) and `ad_limits` (116).
+- **Multi-snapshot replacement:** `outcome_reports` (167 pairs) and `secondary_reports` (76 pairs): the latest snapshot with `reported_on <= as_of` per key is the one that counts.
+- **Pending, never zero:** `count IS NULL` / `numerator IS NULL` means pending (with `settles_on`).
+- 16 scored `net_value` rows put per-ad contribution terms in the free-text `question` field.
+- From 5 sample walkthroughs (`case_01, 02, 03, 12, 32`): inclusive `<= as_of` cutoff; eligibility at `scope_id` level (`eligible=1`; `max_spend_usd=0.0` means an ended buy); ranking by `net_value / spend_usd`; confounder detection in `ab_tests`. **Only 5 samples support these; Phase 1 must prove them against all 37 (see below).**
 
-- Exact JSON object shapes, enums and required fields per JSON column.
-- Meaning of `as_of`, the "reporting cutoff", and the metric rules in each request.
-- How eligibility and scope caps combine with ad-specific limits.
-- How secondary-metric observation windows determine "pending".
-- What the sample plans reveal about expected allocation, comparison and creative-recommendation behavior.
-- Which LLM/VLM provider and API keys the owner has for the runtime agent, and any budget cap (500 cases).
-- Whether any rules for the AI Interview or usage reporting appear in `SUBMISSION.md`.
+### Corrections to apply to PLAN.md (problem_statement.md wins)
+1. The `as_of` cutoff is **inclusive** (`<= as_of`), not "strictly predates".
+2. `ad_limits` is keyed by `(scope_id, ad_id)` with `reported_on` / `effective_on`; the tool is `get_ad_limits(scope_id, ad_id)`, not `get_ad_limits(ad_id)`.
+3. "SQLite, not CSV" applies to evidence tables only; requests are CSV, briefs are Markdown.
+4. Rename the planned Python package `code/data/` to **`code/store/`**: the submission rule excludes a `data/` corpus, and a zip pattern could drop a package with that name. `dataset/` and local caches stay excluded; everything else in `code/` ships.
 
-## 14. Document map
+## 13. Decisions after Phase 0 (record each in DECISIONS.md; verify against `problem_statement.md`)
 
-`project-docs/PLAN.md` phases and eval spec · `PRD.md` requirements and acceptance · `ARCHITECTURE.md` components and contracts · `TASKS.md` live checklist · `DECISIONS.md` decision log (interview cheat sheet) · `AGENTS.md` project rules (appended to the shipped file) · `docs/DATA_NOTES.md` (to be created in Phase 0).
+- **D8 — ad limits:** tools return both *active* limits (`effective_on <= as_of`) and *announced-upcoming* limits (`reported_on <= as_of < effective_on`), clearly labeled. Which ones bind a given allocation is decided by the request's spend period / `decision_deadline` as defined in `problem_statement.md`. Do not guess; read it and cite the passage in DECISIONS.md.
+- **D9 — NULL with `settles_on <= as_of`:** resolve by running SQL, not by asking: check whether a newer snapshot with `reported_on <= as_of` always supersedes. If any remain NULL at `as_of`, treat as pending (never 0).
+- **D10 — `net_value` formula:** take the definition from `problem_statement.md` / `output_json.md`. Then **empirically confirm** by reproducing the numeric fields of all 37 `sample_output.csv` rows, including the 10 rows with `incentive_cost_usd`. Pick whichever reading (per qualifying outcome vs per funnel event) reproduces the samples exactly. For the 16 rows with contribution terms in `question`, extract terms with the LLM into a validated schema (no regex engine), then check them against samples where available.
+- **D11 — sample reproduction test:** before any agent code is trusted, a deterministic test must recompute every verifiable numeric field of the 37 sample plans from the data. This is the guard against Phase 0 conclusions that were inferred from only 5 samples.
+- **D12 — LLM provider:** Gemini API key from Google AI Studio is the working choice (needs image/video input, JSON output, tool calling). Provider and model are env vars (`MODEL_NAME`, `API_KEY`, optional `BASE_URL`) so it can be swapped. The owner must read the real free-tier limits from the AI Studio rate-limit page and report them; they are unverified. Budget **<= ~3 LLM calls per case** (one reasoning call, one creative-inspection call only when needed, one repair call). Evidence retrieval is deterministic code. The evaluator's LLM judge runs on a sample of cases (about 30–50), not all 500. `.env` is gitignored: the fork is public.
+
+## 14. Next step: Phase 1 (only after the owner says go)
+
+Skeleton, `store/` SQLite layer with `as_of` enforced (inclusive) and multi-snapshot replacement, pydantic models, `schema.py` from `output_json.md`, env config, `--dry-run`. Extra gates: (a) a test proving no row with `reported_on > as_of` is ever returned; (b) the D11 sample-reproduction test; (c) the repo-level `.gitignore` covers `.env`, venvs, caches. Commit and STOP.
+
+## 14b. Still open (needs the owner)
+- Real free-tier limits for the chosen Gemini model(s).
+- Whether the owner wants a different provider if the quota is too low for 500 cases.
+
+## 15. Document map
+
+`docs/DATA_NOTES.md` Phase 0 findings (source of truth for data semantics) · `project-docs/PLAN.md` phases and eval spec · `PRD.md` requirements and acceptance · `ARCHITECTURE.md` components and contracts · `TASKS.md` live checklist · `DECISIONS.md` decision log (interview cheat sheet) · `AGENTS.md` project rules (appended to the shipped file) · `docs/DATA_NOTES.md` (to be created in Phase 0).
