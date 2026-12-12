@@ -208,6 +208,7 @@ def run_case(
         repair_attempts += 1
         err_block = "\n".join(f"- {e}" for e in val.errors)
         repair_prompt = (
+            f"Repair attempt #{repair_attempts}:\n"
             f"CASE EVIDENCE PACKET:\n{evidence_str}\n\n"
             f"PREVIOUS OUTPUT:\n{json.dumps(rendered, ensure_ascii=False) if rendered else raw_text}\n\n"
             + repair_tpl.format(errors=err_block)
@@ -215,7 +216,11 @@ def run_case(
         if repair_attempts == 1:
             plan, raw_text = _call(primary_models, repair_prompt)
         else:
-            plan, raw_text = _call(cfg.strong_models, repair_prompt, nb=cfg.strong_nonblocking_fallback)
+            try:
+                plan, raw_text = _call(cfg.strong_models, repair_prompt, nb=cfg.strong_nonblocking_fallback)
+            except Exception:
+                # Overflow back to workhorse pool if strong-tier RPD is exhausted.
+                plan, raw_text = _call(primary_models, repair_prompt)
 
         if plan is not None:
             rendered = _render_row(case_id, plan, packet)
@@ -253,6 +258,7 @@ def run_case(
             "input_tokens": in_tok,
             "output_tokens": out_tok,
             "api_calls_live": live_calls,
+            "d10_terms": packet.d10_terms.model_dump() if packet.d10_terms else None,
             "validation": val.model_dump(),
             "ledger": packet.ledger_entries,
             "final_row": rendered,

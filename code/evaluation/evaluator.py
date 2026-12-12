@@ -130,7 +130,7 @@ def _render_evaluation_md(
     if dev_scorecard is not None:
         lines.extend(
             [
-                "## Dev Benchmark vs `sample_output.csv` (37 dev samples only)",
+                "## Dev Benchmark vs `sample_output.csv` (dev-set only; NOT held-out)",
                 "",
                 f"- Exact allocation match: `{dev_scorecard['exact_allocation_match']}`",
                 f"- Ad+scope pair match: `{dev_scorecard['ad_scope_pair_match']}`",
@@ -159,7 +159,7 @@ def _render_evaluation_md(
         avg_fs = round(sum(j.verdict.failsafe_calibration_score for j in judge_results) / len(judge_results), 2)
         lines.extend(
             [
-                "## LLM-as-a-Judge (`gemma-4-31b-it`, stratified subset)",
+                "## LLM-as-a-Judge (`gemma-4-31b-it`, stratified subset — indicative only)",
                 "",
                 f"- **Overall pass:** {j_pass}/{len(judge_results)}",
                 f"- **Mean scores (1–5):** comparison={avg_cmp}, creative={avg_cr}, rationale={avg_rat}, failsafe={avg_fs}",

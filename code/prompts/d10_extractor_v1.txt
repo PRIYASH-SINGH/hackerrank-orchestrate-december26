@@ -8,5 +8,5 @@ Return ONLY JSON matching the schema:
 Rules:
 - Only extract numbers explicitly stated in `question` or `active_ad_limits`. Do not invent values.
 - When `active_ad_limits` states signed finance terms for a full booking/reservation (e.g. "full $135 booking. Contribution is $9.20 per qualifying order"), extract BOTH `signed_contribution_per_order_usd` (e.g. `9.20`) AND `reservation_price_usd` (e.g. `135.0`).
-- When `question` states per-ad signed contribution (e.g., "$22 per qualifying unit for ad_09 and $25 for ad_11"), map each `ad_id` accurately.
+- When `question` states per-ad signed contribution (e.g., "$22 per qualifying unit for ad_X and $25 for ad_Y"), map each `ad_id` accurately.
 - If no reservation price is stated for an ad, set `reservation_price_usd` to `null`.

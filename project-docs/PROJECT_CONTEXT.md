@@ -101,12 +101,12 @@ Solution README must explain: setup, commands to reproduce `output.csv` and eval
 
 Evidence after `as_of`; secondary metric still inside its observation window (pending, not zero); ineligible ads/placements; scope caps and per-ad limits; engagement leader differing from objective leader; non-comparable A/B arms and small samples; competitor ads in the catalog; exact budget reconciliation; creative details that change the recommendation; 500 cases means cost, latency and retries matter.
 
-## 12. Status (updated after Phase 4)
+## 12. Status (updated after Phase 5A Pre-Flight + 25-Case Canary)
 
-- **Phases 0–4 are COMPLETE.**
-- **Phase 4 hardening & pre-flight**: `planner_v2.txt` + `packer.py` hardened (marginal efficiency ordering, cap waterfalling, per-`(scope_id, ad_id)` cap isolation from `case_17`, mandatory comparisons/creative checklist); traces separated into `code/traces/samples/` and `code/traces/scored/`. Updated 37-sample scorecard: **37/37 hard-pass, 35/37 exact allocs, 36/37 pair match, 37/37 metrics, 6/7 comparisons, 7/7 creative recs, $4.16 MAE**. `gemini-3.1-flash-lite` 5-sample parity: **5/5 hard-ok, 5/5 exact allocs**. All **16/16** scored D10 extractions verified after passing `active_ad_limits` into `_extract_d10_terms`.
-- **Phase 4 Evaluator (`code/evaluation/`)**: `checks_hard.py` (37/37 hard/temporal/grounding), `adversarial.py` (3/3 passed), `judge.py` (`gemma-4-31b-it`, 11/12 passed), `evaluator.py`, `main.py`; 20/20 mocked pytest tests passing. Note: in Phase 5, make bare `python code/main.py` default to `--scored` to match `README.md` / `SUBMISSION.md`.
-- **Next**: Phase 5 (500-case scored run -> root `output.csv`, full scored evaluation, packaging).
+- **Phases 0–4 and 5A Pre-Flight + 25-Case Canary are COMPLETE.** (`planner_v2.txt` frozen per `D17`).
+- **5A Pre-flight**: `7fce73e` pushed; 37 `planner_v2` sample traces audited (`11/37` repair #1, `6/37` strong #2 -> `D17` strong-tier exhaustion overflows to Flash-Lite); bare `python3 code/main.py` defaults to `--scored`; hardcoding/eval-import scan clean (`0` hits across 30 files); `23/23` mocked pytest passing.
+- **25-case scored canary**: `25/25` `checks_hard` (hard/temporal/grounding) pass (`4.97s/case`, `28` `gemini-3.5-flash-lite` + `1` `gemini-4-hydrogen`, `3` repairs, `1` strong escalation, `0` fallbacks).
+- **Next**: Phase 5B — resume `--scored` from `25/500` to `500/500` -> root `output.csv`, run `--scored` Evaluator (`--judge-limit 40`), and package `code.zip` + `chat_transcript.zip`.
 - Read order for a new AI: this file -> `AGENTS.md` -> `docs/DATA_NOTES.md` -> `problem_statement.md` -> `dataset/output_json.md` -> `project-docs/PLAN.md` -> `TASKS.md` -> `DECISIONS.md`. Then confirm to the owner what you understood and stop.
 
 ### Phase 0 findings (details in `docs/DATA_NOTES.md`)

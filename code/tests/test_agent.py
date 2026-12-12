@@ -5,13 +5,15 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 from agent.packer import pack_case_evidence
 from agent.planner import AgentPlanOutput, run_case
 from agent.validator import build_safe_fallback, validate_plan
 from config import load_config
-from llm.client import LLMResponse
+from llm.client import GeminiClient, LLMResponse
+from llm.quota import ModelLimits, QuotaManager
 from store.sqlite_store import SqliteStore
 
 DATASET_DIR = Path(__file__).resolve().parent.parent.parent / "dataset"
@@ -148,3 +150,167 @@ def test_repair_loop_recovers_after_one_validation_failure(tmp_path: Path) -> No
     assert res.repair_attempts == 1
     assert res.used_fallback is False
     assert (tmp_path / "code" / "traces" / "samples" / "case_01.json").exists()
+
+
+def test_strong_tier_exhaustion_overflows_to_workhorse(tmp_path: Path) -> None:
+    """When strong-tier RPD is exhausted on repair #2, planner overflows to Flash-Lite without failing."""
+    cfg = load_config()
+    cfg.cache_dir = tmp_path / ".cache"
+    cfg.repo_root = tmp_path
+    store = SqliteStore(DATASET_DIR)
+
+    # Exhaust all strong-tier models immediately; leave workhorse open.
+    overrides = {
+        m: ModelLimits(rpm=10, tpm=100_000, rpd=0)
+        for m in (cfg.strong_models + cfg.strong_nonblocking_fallback)
+    }
+    overrides["gemini-3.5-flash-lite"] = ModelLimits(rpm=20, tpm=250_000, rpd=10)
+    qm = QuotaManager(cfg.cache_dir, overrides=overrides)
+
+    bad_plan = {
+        "allocations_json": [{"ad_variant_id": "ad_12", "scope": {"scope_id": "scope_110"}, "allocation_usd": 999}],
+        "unallocated_budget_usd": 0,
+        "creative_recommendations_json": [],
+        "comparisons_json": [],
+        "evidence_refs_json": [{"source_id": "case_01", "detail": "budget"}],
+        "rationale": "Bad plan",
+    }
+    good_plan = {
+        "allocations_json": [
+            {"ad_variant_id": "ad_12", "scope": {"scope_id": "scope_110"}, "allocation_usd": 55},
+            {"ad_variant_id": "ad_13", "scope": {"scope_id": "scope_29"}, "allocation_usd": 110},
+        ],
+        "unallocated_budget_usd": 15,
+        "creative_recommendations_json": [],
+        "comparisons_json": [],
+        "evidence_refs_json": [{"source_id": "case_01", "detail": "budget"}],
+        "rationale": "Recovered on overflow.",
+    }
+
+    plan_calls = [0]
+
+    def _fake_generate(model: str, contents: object, config: object) -> SimpleNamespace:
+        # Visual creative inspection for ad_13
+        if getattr(config, "response_json_schema", None) and "opening_scene" in json.dumps(config.response_json_schema):
+            return SimpleNamespace(
+                text='{"summary":"video"}',
+                usage_metadata=SimpleNamespace(prompt_token_count=20, candidates_token_count=5),
+            )
+        plan_calls[0] += 1
+        # Initial + repair #1 fail validation; repair #2 (overflow to workhorse) succeeds.
+        payload = bad_plan if plan_calls[0] <= 2 else good_plan
+        return SimpleNamespace(
+            text=json.dumps(payload),
+            usage_metadata=SimpleNamespace(prompt_token_count=50, candidates_token_count=20),
+        )
+
+    sdk = MagicMock()
+    sdk.files.upload.return_value = SimpleNamespace(name="files/v", state=SimpleNamespace(name="ACTIVE"))
+    sdk.models.generate_content.side_effect = _fake_generate
+    client = GeminiClient(api_key="dummy", cache_dir=cfg.cache_dir, quota=qm, sdk_client=sdk)
+
+    res = run_case(store, client, cfg, "case_01", write_trace=False)
+    assert res.validation.ok
+    assert res.repair_attempts == 2
+    assert res.used_fallback is False
+    assert res.models_used[-1] == "gemini-3.5-flash-lite"
+
+
+def test_bare_main_defaults_to_scored(tmp_path: Path, monkeypatch) -> None:
+    """Calling main([]) with no flags must default to --scored -> output_csv_path."""
+    import main as cli_main
+
+    cfg = load_config()
+    cfg.cache_dir = tmp_path / ".cache"
+    cfg.output_csv_path = tmp_path / "output.csv"
+    captured: dict[str, object] = {}
+
+    def _fake_run_batch(store, client, c, *, sample, limit, force, out_csv, cp_name):
+        captured["sample"] = sample
+        captured["out_csv"] = out_csv
+        captured["cp_name"] = cp_name
+        return 0
+
+    monkeypatch.setattr(cli_main, "load_config", lambda: cfg)
+    monkeypatch.setattr(cli_main, "GeminiClient", lambda *a, **kw: MagicMock())
+    monkeypatch.setattr(cli_main, "_run_batch", _fake_run_batch)
+
+    rc = cli_main.main([])
+    assert rc == 0
+    assert captured["sample"] is False
+    assert captured["out_csv"] == cfg.output_csv_path
+    assert captured["cp_name"] == "scored.jsonl"
+
+
+def test_mid_batch_workhorse_failover_and_checkpoints(tmp_path: Path, monkeypatch) -> None:
+    """When 3.5-flash-lite exhausts RPD mid-batch, scored run fails over cleanly to 3.1-flash-lite with checkpoints & traces."""
+    import main as cli_main
+
+    cfg = load_config()
+    cfg.cache_dir = tmp_path / ".cache"
+    cfg.repo_root = tmp_path
+    cfg.output_csv_path = tmp_path / "output.csv"
+    store = SqliteStore(DATASET_DIR)
+
+    # Allow 2 calls on 3.5-flash-lite (case_36 D10 + case_36 planner), then force 3.1-flash-lite for case_37
+    overrides = {
+        "gemini-3.5-flash-lite": ModelLimits(rpm=50, tpm=500_000, rpd=2),
+        "gemini-3.1-flash-lite": ModelLimits(rpm=50, tpm=500_000, rpd=20),
+    }
+    qm = QuotaManager(cfg.cache_dir, overrides=overrides)
+
+    # Pre-seed creative cache for all visual ads (including peer) of first 2 scored cases so only planner/D10 calls hit quota
+    from tools import query_delivery
+    scored_2 = store.load_requests(sample=False)[:2]
+    for r in scored_2:
+        for d in query_delivery(store, r.case_id, include_peer=True)["deliveries"]:
+            ad = store.get_ad(d["ad_id"])
+            if ad.media_paths:
+                import hashlib
+                from tools.inspect_creative import DEFAULT_CREATIVE_PROMPT, _normalize_media_key
+
+                cc_dir = cfg.cache_dir / "creative_cache"
+                cc_dir.mkdir(parents=True, exist_ok=True)
+                ph = hashlib.sha256(DEFAULT_CREATIVE_PROMPT.encode("utf-8")).hexdigest()[:16]
+                mk = _normalize_media_key(ad.media_paths)
+                dig = hashlib.sha256(f"{mk}|gemini-3.5-flash-lite|{ph}".encode("utf-8")).hexdigest()[:24]
+                (cc_dir / f"media_{dig}.json").write_text(
+                    json.dumps({"media_key": mk, "media_type": "image", "model": "gemini-3.5-flash-lite", "inspection": {"summary": "cached"}}),
+                    encoding="utf-8",
+                )
+
+    def _fake_gen(model: str, contents: object, config: object) -> SimpleNamespace:
+        schema_str = json.dumps(getattr(config, "response_json_schema", {}) or {})
+        if "per_ad_terms" in schema_str:
+            out = {"per_ad_terms": [{"ad_id": "ad_09", "signed_contribution_per_order_usd": 22.0, "reservation_price_usd": None}, {"ad_id": "ad_11", "signed_contribution_per_order_usd": 25.0, "reservation_price_usd": None}], "notes": "ok"}
+        else:
+            # Find which case_id is in prompt
+            cid = scored_2[0].case_id if scored_2[0].case_id in str(contents) else scored_2[1].case_id
+            req = store.get_request(cid)
+            out = {
+                "allocations_json": [],
+                "unallocated_budget_usd": req.budget_usd,
+                "creative_recommendations_json": [],
+                "comparisons_json": [],
+                "evidence_refs_json": [{"source_id": cid, "detail": "hold"}],
+                "rationale": "Hold budget cleanly.",
+            }
+        return SimpleNamespace(text=json.dumps(out), usage_metadata=SimpleNamespace(prompt_token_count=40, candidates_token_count=15))
+
+    sdk = MagicMock()
+    sdk.models.generate_content.side_effect = _fake_gen
+    client = GeminiClient(api_key="dummy", cache_dir=cfg.cache_dir, quota=qm, sdk_client=sdk)
+
+    monkeypatch.setattr(cli_main, "load_config", lambda: cfg)
+    monkeypatch.setattr(cli_main, "GeminiClient", lambda *a, **kw: client)
+
+    rc = cli_main.main(["--scored", "--limit", "2"])
+    assert rc == 0
+    assert cfg.output_csv_path.exists()
+    cp_lines = (cfg.cache_dir / "checkpoints" / "scored.jsonl").read_text(encoding="utf-8").strip().splitlines()
+    assert len(cp_lines) == 2
+    models_across = [m for line in cp_lines for m in json.loads(line)["models_used"]]
+    assert "gemini-3.5-flash-lite" in models_across
+    assert "gemini-3.1-flash-lite" in models_across
+    for r in scored_2:
+        assert (tmp_path / "code" / "traces" / "scored" / f"{r.case_id}.json").exists()

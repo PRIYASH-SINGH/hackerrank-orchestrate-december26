@@ -105,6 +105,13 @@
 - **Risk:** none on reasoning integrity — the LLM still makes all budget allocation, comparison, creative, citation, and rationale decisions, and `validate_plan` still checks `decision_metrics_json`.
 - **Status:** accepted.
 
+## D17 — `planner_v2.txt` freeze, strong-tier overflow, and evaluation disclosure
+- **Decision:** freeze `code/prompts/planner_v2.txt` before the 500-case scored run; if the strong tier (`gemini-4-hydrogen`, `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`) exhausts RPD during repair #2, overflow back to the Flash-Lite workhorse pool rather than failing; explicitly label the 37-sample benchmark as **dev-set only** and the Gemma 4 judge as **indicative only** in `evaluation.md`.
+- **Why:** auditing all 37 `planner_v2` sample traces showed `11/37` (29.7%) needed repair #1 and `6/37` (16.2%, ~81 extrapolated over 500 cases) escalated to repair #2, which exceeds the 60/day (51 remaining) strong-tier RPD. Overflowing to Flash-Lite preserves repair recovery without aborting or forcing premature safe fallback. Freezing `planner_v2.txt` prevents overfitting on dev samples.
+- **Alternatives rejected:** aborting or skipping repair #2 when strong-tier RPD hits 0; modifying prompts after inspecting scored cases.
+- **Risk:** slightly lower repair success rate on strong-exhausted overflow cases; mitigated by workhorse `gemini-3.1-flash-lite` parity (5/5 exact in Phase 4).
+- **Status:** accepted.
+
 ## Template
 ### Dn — Title
 - **Decision:**

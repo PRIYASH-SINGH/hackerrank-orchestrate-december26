@@ -230,20 +230,17 @@ def main(argv: list[str] | None = None) -> int:
             cp_name="samples.jsonl",
         )
 
-    if args.scored:
-        return _run_batch(
-            store,
-            client,
-            cfg,
-            sample=False,
-            limit=args.limit,
-            force=args.force,
-            out_csv=cfg.output_csv_path,
-            cp_name="scored.jsonl",
-        )
-
-    print("Specify --dry-run, --prewarm-media, --case-id, --samples, or --scored.")
-    return 0
+    # Default (no flags or --scored): run full 500-case scored batch -> root output.csv per README.md.
+    return _run_batch(
+        store,
+        client,
+        cfg,
+        sample=False,
+        limit=args.limit,
+        force=args.force,
+        out_csv=cfg.output_csv_path,
+        cp_name="scored.jsonl",
+    )
 
 
 if __name__ == "__main__":

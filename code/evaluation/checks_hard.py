@@ -10,9 +10,10 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from agent.packer import pack_case_evidence
+from agent.packer import D10ExtractedTerms, pack_case_evidence
 from agent.validator import validate_plan
 from config import AppConfig
+from llm.client import GeminiClient
 from store.sqlite_store import SqliteStore
 
 
@@ -50,6 +51,7 @@ def run_deterministic_audits(
     *,
     sample: bool,
     trace_subdir: str,
+    only_present: bool = False,
 ) -> list[CaseAuditResult]:
     """Audit every row in pred_csv against SqliteStore and its saved trace."""
     reqs = {r.case_id: r for r in store.load_requests(sample=sample)}
@@ -61,6 +63,8 @@ def run_deterministic_audits(
 
     for cid, req in reqs.items():
         if cid not in preds:
+            if only_present:
+                continue
             results.append(
                 CaseAuditResult(
                     case_id=cid,
@@ -74,17 +78,18 @@ def run_deterministic_audits(
             continue
 
         row = preds[cid]
-        # Build deterministic packet without invoking VLM (cache hits or store-only)
-        packet, _ = pack_case_evidence(store, None, cfg, cid) if _all_ads_text_or_cached(store, cfg, cid) else _pack_store_only(store, cfg, cid)
-        val = validate_plan(row, packet)
-
         trace_path = trace_dir / f"{cid}.json"
         trace_present = trace_path.exists()
+        trace_data = json.loads(trace_path.read_text(encoding="utf-8")) if trace_present else {}
+
+        # Build deterministic packet with 0 live API calls (reusing cache/trace for D10 & creatives)
+        packet = _build_audit_packet(store, cfg, cid, trace_data)
+        val = validate_plan(row, packet)
+
         temporal_errs: list[str] = []
         grounding_errs: list[str] = []
 
         if trace_present:
-            trace_data = json.loads(trace_path.read_text(encoding="utf-8"))
             temporal_errs = _check_temporal_trace(trace_data, req.as_of)
             trace_sources: set[str] = set()
             for entry in trace_data.get("ledger", []):
@@ -133,6 +138,31 @@ def _all_ads_text_or_cached(store: SqliteStore, cfg: AppConfig, case_id: str) ->
         if not (cc_dir / f"media_{digest}.json").exists():
             return False
     return True
+
+
+class _NoLiveSdk:
+    """Stub SDK ensuring deterministic audit never triggers live network calls."""
+
+    class _Fail:
+        def __getattr__(self, name: str) -> Any:
+            raise RuntimeError("Live API calls are disabled during deterministic audit")
+
+    models = _Fail()
+    files = _Fail()
+
+
+def _build_audit_packet(store: SqliteStore, cfg: AppConfig, case_id: str, trace_data: dict[str, Any]) -> Any:
+    """Recompute deterministic packet using cached D10/creative entries (0 live API calls)."""
+    cache_client = GeminiClient(api_key="cache-only", cache_dir=cfg.cache_dir, sdk_client=_NoLiveSdk())
+    try:
+        packet, _ = pack_case_evidence(store, cache_client, cfg, case_id)
+        return packet
+    except Exception:
+        # Fall back to trace-saved d10_terms or store-only mock when uncached (e.g. isolated unit tests).
+        packet, _ = _pack_store_only(store, cfg, case_id)
+        if trace_data.get("d10_terms"):
+            packet.d10_terms = D10ExtractedTerms.model_validate(trace_data["d10_terms"])
+        return packet
 
 
 def _pack_store_only(store: SqliteStore, cfg: AppConfig, case_id: str) -> tuple[Any, Any]:
