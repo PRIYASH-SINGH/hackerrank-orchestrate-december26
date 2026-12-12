@@ -42,6 +42,48 @@
 - **Why:** only 37 labels exist for 500 cases; honest reporting matters in the interview.
 - **Status:** proposed.
 
+## D8 — `ad_limits`: return both active and announced-upcoming limits
+- **Decision:** `code/store/` and `get_ad_limits(scope_id, ad_id)` filter strictly by `reported_on <= as_of`, and label each row as **active** (`effective_on <= as_of`) vs **announced-upcoming** (`reported_on <= as_of < effective_on`).
+- **Why:** `problem_statement.md` ("When to use an A/B comparison", line 32) states: *"Base today’s allocation on the evidence available by `as_of`."* And under "Evaluation" (lines 94–96): *"Did the agent retrieve the relevant brief and records from the correct scope and use the evidence available at the cutoff? ... Does the final plan follow the client's objective and respect eligibility, budget, and the secondary metric limit?"* In `ad_limits.sqlite`, all 68 rows with `reported_on <= as_of < effective_on` also have `effective_on > decision_deadline` (requests ask what spend is usable "before the next operating cutoff"), so applying an upcoming release early would violate the current active limit.
+- **Alternatives rejected:** filtering out `effective_on > as_of` completely (hides context on why a cap may reopen later); treating `effective_on > as_of` as active today (over-allocates).
+- **Risk:** validator must enforce active limits (`effective_on <= as_of`, latest `reported_on <= as_of` per `(scope_id, ad_id)`), not future releases.
+- **Status:** accepted.
+
+## D9 — Multi-snapshot replacement and NULL with `settles_on <= as_of`
+- **Decision:** filter `reported_on <= as_of` first, then keep the **latest** snapshot (`ORDER BY reported_on DESC, report_id DESC`) per `(delivery_id, event)` in `outcome_reports` and `(delivery_id, metric)` in `secondary_reports`. Any remaining `NULL` `count`/`numerator` is treated as `pending` (`null`), never `0`.
+- **Why:** SQL verification across all 537 cases (`outcome_reports` and `secondary_reports`) showed all 29 `outcome_reports` rows where `count IS NULL AND settles_on <= as_of` are superseded by a newer settled snapshot with `reported_on <= as_of` (and 0 `secondary_reports` rows have `numerator IS NULL AND settles_on <= as_of`).
+- **Alternatives rejected:** taking the earliest row or filtering `count IS NOT NULL` before latest-snapshot selection (risks dropping `pending` status or mixing snapshots).
+- **Risk:** tie-breaking if two snapshots share the same `reported_on`; resolved deterministically via `report_id DESC` (checked: settled row always has higher `report_id`).
+- **Status:** accepted.
+
+## D10 — `net_value` formula and `incentive_cost_usd` handling
+- **Decision:** when `outcome_value_usd` is given, `net_value = qualifying_outcomes * outcome_value_usd - spend_usd` (and ranking efficiency across capped scopes is `net_value / spend_usd`). When `incentive_cost_usd` is present (10 scored cases) or per-ad contribution terms appear in `question` (16 scored cases), the LLM extracts per-ad contribution/reservation terms into a validated schema and computes `net_value = projected_qualifying_outcomes * (signed_contribution_per_order - incentive_cost_usd) - reservation_price`, where `projected_qualifying_outcomes = floor(reservation_price * historical_outcomes / historical_spend)`.
+- **Why:** reproduced all 270 `decision_metrics_json` entries and 37 budgets across `sample_output.csv` with 0 mismatches (`case_12`, `case_27`), and confirmed the exact incentive formula verbatim from the 10 `incentive_cost_usd` request texts in `marketing_requests.csv`.
+- **Alternatives rejected:** subtracting `incentive_cost_usd` per funnel event (contradicts request wording: *"subtract the per-order incentive in this request"*) or regex parsing `question` (violates Rule 3).
+- **Risk:** LLM extraction errors on the 16 free-text contribution rows; mitigated by pydantic validation in Phase 4.
+- **Status:** accepted.
+
+## D11 — Deterministic 37-sample numeric reproduction gate
+- **Decision:** include a deterministic pytest suite (`code/tests/test_sample_reproduction.py`) that recomputes every verifiable numeric field (allocations sum + unallocated == budget, spend, qualifying outcomes, primary metric values/statuses, secondary metric rates/statuses/`meets_limit`) across all 37 `sample_output.csv` rows directly from `code/store/`.
+- **Why:** verifies Phase 1 `store/` SQLite loading, inclusive `<= as_of` filtering, multi-snapshot replacement, and metric arithmetic against all 37 ground-truth samples (270 metric entries, 37 budgets) before any agent code runs.
+- **Alternatives rejected:** relying only on the 5 manual Phase 0 walkthroughs.
+- **Risk:** sample rows are dev data only (D7), so we still never tune rules on them or claim holdout accuracy.
+- **Status:** accepted.
+
+## D12 — LLM provider, call budget, and `.env` hygiene
+- **Decision:** use Google AI Studio Gemini API (`MODEL_NAME`, `API_KEY`, optional `BASE_URL` via env vars, temperature `0.1`), budgeting `<= ~3` LLM calls per case (reasoning + optional VLM creative inspection + optional repair), with deterministic SQLite retrieval and LLM judge run on a sample (~30–50 cases). Keep `.env` gitignored.
+- **Why:** Gemini supports native image/video multimodal inspection, structured JSON, and tool calling while keeping 500-case runtime cost/latency manageable; env vars allow swapping providers cleanly.
+- **Alternatives rejected:** calling LLM per SQLite query or running LLM judge on all 500 cases when quota is tight.
+- **Risk:** Google AI Studio free-tier RPM/RPD limits (still unverified by owner).
+- **Status:** proposed — awaiting owner's verified rate limits.
+
+## D13 — Phase 1 Python dependencies
+- **Decision:** keep Phase 1 dependencies minimal: `pydantic>=2.0`, `python-dotenv>=1.0`, `pytest>=8.0` (using Python stdlib `sqlite3`, `csv`, `json`, `pathlib` instead of `pandas`).
+- **Why:** `pydantic` enforces strict boundary schemas per `AGENTS.md`; `python-dotenv` loads `.env` config safely; `pytest` runs all unit/reproduction tests. Avoiding heavy data frames keeps code simple, fast, and easy to explain in the interview.
+- **Alternatives rejected:** `pandas` / `sqlalchemy` (unnecessary boilerplate for 8 single-table SQLite files and small CSVs).
+- **Risk:** none for Phase 1; LLM SDK (`google-genai` or `openai`) will be added in Phase 2/3 and logged separately.
+- **Status:** accepted.
+
 ## Template
 ### Dn — Title
 - **Decision:**

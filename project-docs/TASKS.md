@@ -3,7 +3,7 @@
 > The coding agent updates this after every task. Status: `[ ]` todo, `[~]` in progress, `[x]` done and verified.
 > Rule: one phase at a time. After each phase, stop and wait for the user.
 
-## Current phase: 0
+## Current phase: 1
 
 ## Phase 0 — Recon (no code)
 - [x] Read `PROJECT_CONTEXT.md`, `AGENTS.md`, `problem_statement.md`, `dataset/output_json.md`, `SUBMISSION.md`, `agent_trace_instructions.md`
@@ -11,15 +11,15 @@
 - [x] Compare `sample_output.csv` plans against the evidence
 - [x] Write `docs/DATA_NOTES.md` (schemas, joins, nulls, date ranges, exact output columns/enums)
 - [x] List open questions
-- [ ] User confirms notes
+- [x] User confirms notes
 
 ## Phase 1 — Skeleton and data layer
-- [ ] Project layout, venv, `requirements.txt`
-- [ ] SQLite access layer with `as_of` enforced + test proving no later row is returned
-- [ ] Pydantic models
-- [ ] `schema.py` + `validate_output_row()`
-- [ ] `config.py` (env-based)
-- [ ] `--dry-run` prints data counts
+- [x] Project layout, venv, `requirements.txt`, `.gitignore`
+- [x] `code/store/` SQLite access layer with inclusive `<= as_of` enforced + multi-snapshot replacement + test proving no later row is returned
+- [x] Pydantic models + D11 37-sample numeric reproduction test
+- [x] `schema.py` + `validate_output_row()`
+- [x] `config.py` (env-based) + `.env.example`
+- [x] `--dry-run` prints data counts
 
 ## Phase 2 — Tools
 - [ ] `get_brief` / `get_request_context` / `get_scope`

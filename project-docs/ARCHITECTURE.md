@@ -39,7 +39,7 @@ dataset/marketing_requests.csv (500 cases) + SQLite files in dataset/
 ## Components
 | Component | Responsibility | Location |
 |---|---|---|
-| Data layer | Load CSVs and media paths into typed models | `code/data/` |
+| Data layer | Load CSVs, briefs, and read-only SQLite tables (`<= as_of`) into typed models | `code/store/` |
 | Tools | Retrieve and compute; return JSON with `evidence_id` | `code/tools/` |
 | Agent loop | Tool-calling loop, required-evidence checklist, tool-call cap | `code/agent/loop.py` |
 | Ledger | Store every tool call and result | `code/agent/ledger.py` |

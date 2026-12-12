@@ -28,7 +28,7 @@ Also deliver an **evaluator** that reviews the agent's full scored run (how it r
 ## 2. Problem model (confirm every line in Phase 0)
 
 - 30 campaigns (briefs in `dataset/campaign_briefs/`); each request has a `case_id`, a `campaign_id`, a decision date / reporting cutoff (`as_of`), a budget, and metric rules.
-- Data lives in **SQLite files**, not CSVs: ads + media, case scopes (markets, audiences, placements, eligibility, caps), delivery, outcome funnels, secondary-metric reports with observation windows, ad-specific limits, completed A/B tests, video segment metrics.
+- Requests live in `dataset/marketing_requests.csv` (and `sample_marketing_requests.csv`), briefs are Markdown in `dataset/campaign_briefs/`, and evidence tables live in **SQLite files**: ads + media, case scopes (markets, audiences, placements, eligibility, caps), delivery, outcome funnels, secondary-metric reports with observation windows, ad-specific limits, completed A/B tests, video segment metrics.
 - Metrics are synthetic.
 
 Likely traps (infer, then verify in the data):
@@ -54,18 +54,18 @@ Likely traps (infer, then verify in the data):
 - **Gate:** user confirms.
 
 ### Phase 1 — Skeleton, data layer, schema
-- Python 3.11+, venv, `requirements.txt`, layout in section 4.
-- Read-only SQLite access layer with `as_of` enforced centrally. Pydantic models for brief, request, plan.
+- Python 3.11+, venv, `requirements.txt`, layout in section 4 (`code/store/` for data access).
+- Read-only SQLite access layer (`code/store/`) with inclusive `<= as_of` enforcement and multi-snapshot replacement. Pydantic models for brief, request, plan.
 - `schema.py`: output columns + JSON shapes from `output_json.md`; `validate_row()`.
 - Config via env (`MODEL_NAME`, API key, temperature default 0.1, tool-call cap, concurrency).
-- **Gate:** `python3 code/main.py --dry-run` loads everything and prints counts; a unit test proves no row after `as_of` is ever returned.
+- **Gate:** `python3 code/main.py --dry-run` loads everything and prints counts; a unit test proves no row with `reported_on > as_of` (or `delivery_date > as_of`) is ever returned; a deterministic D11 sample-reproduction test recomputes every verifiable numeric field of the 37 `sample_output.csv` rows; repo-level `.gitignore` covers `.env`, venvs, caches, `log.txt`, and submission zips.
 
 ### Phase 2 — Tools
 Each returns JSON with an `evidence_id` that can be cited in `evidence_refs_json`.
 - `get_brief(campaign_id)`, `get_request_context(case_id)` (budget, metric rules, as_of, scope)
 - `get_scope(case_id)` (eligible markets/audiences/placements, caps)
 - `query_delivery`, `query_outcomes`, `query_secondary` (with windows and denominators, pending flags)
-- `get_ad_limits(ad_id)`
+- `get_ad_limits(scope_id, ad_id)` (returns both active `effective_on <= as_of` and announced-upcoming `reported_on <= as_of < effective_on` limits)
 - `get_ab_results(...)` (completed comparisons only) and `compare_arms(...)` (diff, interval, sample sizes, comparability and confounders)
 - `inspect_creative(ad_id, question)` (VLM/LLM over local media + copy)
 - `get_video_segments(ad_id)` where available
@@ -80,7 +80,7 @@ Each returns JSON with an `evidence_id` that can be cited in `evidence_refs_json
 - **Gate:** run 3 sample requests, print full traces, user reviews reasoning.
 
 ### Phase 4 — Plan, validation, rendering
-- Agent returns a structured plan; deterministic **validator** only checks: eligibility, caps/limits, budget reconciliation to the cent, secondary-limit support, JSON shapes/enums, every claim cites an evidence id that exists in the ledger and predates `as_of`.
+- Agent returns a structured plan; deterministic **validator** only checks: eligibility, caps/limits, budget reconciliation to the cent, secondary-limit support, JSON shapes/enums, every claim cites an evidence id that exists in the ledger and has date `<= as_of`.
 - Violations go back to the agent for repair (max 2), else safe fallback (fund less, leave more unallocated).
 - Render to the 8 columns.
 - **Gate:** all 37 sample requests run; 0 schema violations; compare to `sample_output.csv`.
@@ -106,7 +106,7 @@ code/
   README.md                # solution README (required in code.zip)
   requirements.txt  .env.example
   config.py  schema.py
-  data/                    # sqlite access, as_of enforcement, models
+  store/                   # sqlite access, as_of enforcement, models (NOT data/)
   tools/                   # one file per tool
   agent/                   # loop.py, ledger.py, plan.py
   prompts/
@@ -139,7 +139,7 @@ Evaluate the **whole run**, not only the final CSV.
 - [ ] Hard-constraint and temporal-integrity evals: 100%
 - [ ] `python3 code/main.py` and the evaluator reproduce results from a clean clone using `code/README.md`
 - [ ] No hardcoded IDs/labels (grep `code/`)
-- [ ] `code.zip` built per README command: contains `evaluation/evaluation.md`, `evaluation/usage_report.md`, scored traces, solution README, prompts, requirements, config template; excludes venv, node_modules, caches, `data/`, `dataset/`
+- [ ] `code.zip` built per README command: contains `evaluation/evaluation.md`, `evaluation/usage_report.md`, scored traces, solution README, prompts, requirements, config template; excludes venv, node_modules, caches, `dataset/` (keep `code/store/`!)
 - [ ] `log.txt` append-only, in the required format; `agent-trace.zip` exported per `agent_trace_instructions.md`; `chat_transcript.zip` = `log.txt` + `agent-trace.zip`
 - [ ] Upload 3 files (code.zip, output.csv, chat_transcript.zip); complete the AI interview before its deadline
 - [ ] User can explain the architecture, every tool, the evaluator, and 3 tradeoffs
