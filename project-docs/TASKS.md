@@ -3,7 +3,7 @@
 > The coding agent updates this after every task. Status: `[ ]` todo, `[~]` in progress, `[x]` done and verified.
 > Rule: one phase at a time. After each phase, stop and wait for the user.
 
-## Current phase: 1
+## Current phase: 2
 
 ## Phase 0 — Recon (no code)
 - [x] Read `PROJECT_CONTEXT.md`, `AGENTS.md`, `problem_statement.md`, `dataset/output_json.md`, `SUBMISSION.md`, `agent_trace_instructions.md`
@@ -22,13 +22,14 @@
 - [x] `--dry-run` prints data counts
 
 ## Phase 2 — Tools
-- [ ] `get_brief` / `get_request_context` / `get_scope`
-- [ ] `query_delivery` / `query_outcomes` / `query_secondary`
-- [ ] `get_ad_limits`
-- [ ] `get_ab_results` / `compare_arms`
-- [ ] `inspect_creative` / `get_video_segments`
-- [ ] `propose_test`
-- [ ] Tool unit tests pass
+- [x] `code/llm/` client (Google GenAI SDK, structured JSON, root `.cache/` cache, Pacific-date quota manager, tier fallback)
+- [x] `get_brief` / `get_request_context` / `get_scope`
+- [x] `query_delivery` / `query_outcomes` / `query_secondary`
+- [x] `get_ad_limits`
+- [x] `get_ab_results` / `compare_arms`
+- [x] `inspect_creative` / `get_video_segments`
+- [x] `propose_test`
+- [x] Tool unit tests pass (14/14 mocked) + 4-call live API capability probe passes
 
 ## Phase 3 — Agent loop
 - [ ] System prompt file (versioned)

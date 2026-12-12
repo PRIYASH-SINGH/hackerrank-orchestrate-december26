@@ -15,6 +15,7 @@ __pycache__/
 .ruff_cache/
 
 # Submission / transcript / generated artifacts (keep out of git per AGENTS.md & SUBMISSION.md)
+.cache/
 log.txt
 output.csv
 code.zip

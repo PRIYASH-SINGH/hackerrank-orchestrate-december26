@@ -40,8 +40,9 @@ dataset/marketing_requests.csv (500 cases) + SQLite files in dataset/
 | Component | Responsibility | Location |
 |---|---|---|
 | Data layer | Load CSVs, briefs, and read-only SQLite tables (`<= as_of`) into typed models | `code/store/` |
-| Tools | Retrieve and compute; return JSON with `evidence_id` | `code/tools/` |
-| Agent loop | Tool-calling loop, required-evidence checklist, tool-call cap | `code/agent/loop.py` |
+| LLM client | Provider-agnostic Gemini client, structured JSON, cache, Pacific quota tracker | `code/llm/` |
+| Tools | Deterministic evidence retrieval & stats; each returns `evidence_id` + records trace | `code/tools/` |
+| Agent pipeline | Deterministic evidence packet + ~1 LLM reasoning call + rare repair (D14) | `code/agent/` |
 | Ledger | Store every tool call and result | `code/agent/ledger.py` |
 | Planner output | Structured plan model | `code/agent/planner.py` |
 | Validator | Deterministic eligibility, cap, budget, schema, citation and as_of checks | `code/schema.py` |
@@ -54,7 +55,7 @@ get_brief(campaign_id) / get_request_context(case_id) -> {evidence_id, budget, o
 get_scope(case_id) -> {evidence_id, eligible markets/audiences/placements, caps}
 query_delivery / query_outcomes (case_id, ad_id?, scope?) -> {evidence_id, rows[], sample_size}
 query_secondary(case_id, ad_id?) -> {evidence_id, numerator, denominator, window, pending}
-get_ad_limits(ad_id) -> {evidence_id, spend_limit, fulfillment_limit}
+get_ad_limits(scope_id, ad_id) -> {evidence_id, active[], upcoming[]}
 get_ab_results(case_id, ...) / compare_arms(a, b, metric) -> {evidence_id, diff, interval, n_a, n_b, comparable, confounders[]}
 inspect_creative(ad_id, question) -> {evidence_id, answer, observations[]}
 get_video_segments(ad_id) -> {evidence_id, segments[]}

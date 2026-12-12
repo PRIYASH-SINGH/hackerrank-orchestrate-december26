@@ -101,10 +101,10 @@ Solution README must explain: setup, commands to reproduce `output.csv` and eval
 
 Evidence after `as_of`; secondary metric still inside its observation window (pending, not zero); ineligible ads/placements; scope caps and per-ad limits; engagement leader differing from objective leader; non-comparable A/B arms and small samples; competitor ads in the catalog; exact budget reconciliation; creative details that change the recommendation; 500 cases means cost, latency and retries matter.
 
-## 12. Status (updated after Phase 0)
+## 12. Status (updated after Phase 1)
 
-- **Phase 0 (recon) is COMPLETE.** Commit `faa7b03`. `docs/DATA_NOTES.md` is written, Phase 0 boxes are ticked in `project-docs/TASKS.md`, and an append-only `log.txt` exists. No agent code has been written.
-- **Phase 1 has NOT started.** Do not start it until the owner says go. Work one phase at a time (see `project-docs/PLAN.md`).
+- **Phase 0 (recon) is COMPLETE** (`faa7b03`). **Phase 1 (skeleton, `code/store/`, `schema.py`, D11 37-sample reproduction) is COMPLETE** (`a9cb09a`, 6/6 pytest passing).
+- **Phase 2 (LLM client + tools) is IN PROGRESS.** Architecture reconciled per **D14**: deterministic code runs all mandatory Phase 2 evidence tools per case (recording every `evidence_id` into a lightweight trace), followed by ~1 structured-JSON reasoning call per case (workhorse Flash Lite pool: 1,000 RPD; rare repairs/escalations to strong tier: 80 RPD; Gemma 4 26B/31B for dev & evaluator judge with 16K TPM), plus `inspect_creative` cached across all cases by `(ad_id, model, prompt_hash)`. Response cache and Pacific-date (`America/Los_Angeles`) quota counters live in root `.cache/` (gitignored, excluded from `code.zip`).
 - Read order for a new AI: this file -> `AGENTS.md` -> `docs/DATA_NOTES.md` -> `problem_statement.md` -> `dataset/output_json.md` -> `project-docs/PLAN.md` -> `TASKS.md` -> `DECISIONS.md`. Then confirm to the owner what you understood and stop.
 
 ### Phase 0 findings (details in `docs/DATA_NOTES.md`)

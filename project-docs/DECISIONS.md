@@ -84,6 +84,20 @@
 - **Risk:** none for Phase 1; LLM SDK (`google-genai` or `openai`) will be added in Phase 2/3 and logged separately.
 - **Status:** accepted.
 
+## D14 — Deterministic retrieval + ~1 reasoning call per case (no multi-turn tool loop)
+- **Decision:** retrieve all mandatory case evidence deterministically in Python via the Phase 2 tools (`evidence_id` + trace recorder on every call), then make ~1 structured-JSON reasoning call per case (with optional VLM `inspect_creative` cached by `(ad_id, model, prompt_hash)` and rare repairs/escalations to the strong tier).
+- **Why:** under real Gemini free-tier limits (1,000 RPD workhorse Flash Lite pool, 80 RPD strong tier, 14.4K RPD Gemma 4 judge with 16K TPM), a multi-turn LLM tool-calling loop across 500 cases would exhaust RPD/RPM limits and risk missing mandatory evidence checks. Deterministic pre-retrieval guarantees 100% evidence coverage and temporal integrity (`<= as_of`) while keeping LLM calls at ~1 per case.
+- **Alternatives rejected:** open-ended multi-turn tool-calling loop per case (too many RPM/RPD calls and non-deterministic retrieval coverage).
+- **Risk:** slightly larger single prompt per case; mitigated by concise formatted evidence packets and caching every LLM call in root `.cache/`.
+- **Status:** accepted.
+
+## D15 — Phase 2 dependencies: `google-genai` SDK
+- **Decision:** add `google-genai>=1.0` to `code/requirements.txt` as the primary Gemini backend (using native `google.genai.Client` rather than an OpenAI-compatible `BASE_URL`), with `API_KEY` / `GEMINI_API_KEY` loaded from root `.env`.
+- **Why:** native `google-genai` supports `response_mime_type` / `response_schema`, `models.list()`, inline `.jpg` bytes/parts, and Files API `.mp4` upload + `ACTIVE` polling (which OpenAI-compat endpoints break).
+- **Alternatives rejected:** routing Gemini through an OpenAI-compat `BASE_URL` (breaks native MP4 video and schema support).
+- **Risk:** free-tier rate limits; mitigated by a file-backed RPM/TPM/RPD quota manager keyed by `America/Los_Angeles` Pacific date in root `.cache/`.
+- **Status:** accepted.
+
 ## Template
 ### Dn — Title
 - **Decision:**
