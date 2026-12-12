@@ -63,9 +63,12 @@ def _schema_key(schema: type[BaseModel] | dict[str, Any] | None) -> Any:
     return schema
 
 
-def _is_rate_limit_error(exc: Exception) -> bool:
+def _is_retryable_error(exc: Exception) -> bool:
     msg = str(exc).lower()
-    return "429" in msg or "resource_exhausted" in msg or "rate limit" in msg or "quota" in msg
+    return any(
+        tok in msg
+        for tok in ("429", "500", "502", "503", "504", "resource_exhausted", "unavailable", "rate limit", "quota", "high demand")
+    )
 
 
 class GeminiClient:
@@ -160,7 +163,7 @@ class GeminiClient:
             cfg_kwargs["system_instruction"] = system_prompt
         if response_schema is not None:
             cfg_kwargs["response_mime_type"] = "application/json"
-            cfg_kwargs["response_schema"] = response_schema
+            cfg_kwargs["response_json_schema"] = _schema_key(response_schema)
         config = types.GenerateContentConfig(**cfg_kwargs)
 
         self.quota.acquire(model, est_tokens=est_tokens)
@@ -203,11 +206,15 @@ class GeminiClient:
         temperature: float = 0.1,
         est_tokens: int = 1500,
         max_retries_per_model: int = 2,
+        nonblocking_models: list[str] | None = None,
     ) -> LLMResponse:
-        """Try models in order, skipping RPD-exhausted ones and backing off on 429s."""
+        """Try primary models with backoff, then non-blocking fallbacks (0 retries on 429/0-quota)."""
         last_err: Exception | None = None
-        for model in models:
-            for attempt in range(max_retries_per_model + 1):
+        nb_set = set(nonblocking_models or [])
+        chain = list(models) + [m for m in (nonblocking_models or []) if m not in models]
+        for model in chain:
+            retries = 0 if model in nb_set else max_retries_per_model
+            for attempt in range(retries + 1):
                 try:
                     return self.generate(
                         model,
@@ -223,8 +230,8 @@ class GeminiClient:
                     break
                 except Exception as exc:
                     last_err = exc
-                    if _is_rate_limit_error(exc) and attempt < max_retries_per_model:
+                    if _is_retryable_error(exc) and attempt < retries:
                         time.sleep(2.0 * (2**attempt))
                         continue
                     break
-        raise RuntimeError(f"All fallback models failed ({models}): {last_err}")
+        raise RuntimeError(f"All fallback models failed ({chain}): {last_err}")

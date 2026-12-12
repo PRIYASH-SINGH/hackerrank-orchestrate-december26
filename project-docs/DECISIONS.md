@@ -98,6 +98,13 @@
 - **Risk:** free-tier rate limits; mitigated by a file-backed RPM/TPM/RPD quota manager keyed by `America/Los_Angeles` Pacific date in root `.cache/`.
 - **Status:** accepted.
 
+## D16 — Normalized `media_paths` VLM cache & ledger-attached `decision_metrics_json`
+- **Decision:** key `inspect_creative` visual cache by normalized `media_paths` (`|model|prompt_hash`) rather than `ad_id` (reducing 213 visual ads to 80 unique assets), and attach `decision_metrics_json` deterministically from `packer.py`'s `candidate_metrics` rather than having the LLM transcribe precomputed numbers.
+- **Why:** during the 5-sample smoke test, 3/4 repair calls were caused purely by LLM numeric transcription typos in `decision_metrics_json`; attaching precomputed ledger metrics cut output tokens by ~87% and dropped repair calls to 0 on the 5-sample smoke test (5/37 across all 37 samples).
+- **Alternatives rejected:** caching VLM per `ad_id` (213 calls instead of 80) and asking Flash Lite to transcribe 10+ metric dicts per case.
+- **Risk:** none on reasoning integrity — the LLM still makes all budget allocation, comparison, creative, citation, and rationale decisions, and `validate_plan` still checks `decision_metrics_json`.
+- **Status:** accepted.
+
 ## Template
 ### Dn — Title
 - **Decision:**

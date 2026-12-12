@@ -19,8 +19,9 @@ class AppConfig(BaseModel):
     model_name: str = "gemini-3.5-flash-lite"
     workhorse_models: list[str] = Field(default_factory=lambda: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"])
     strong_models: list[str] = Field(
-        default_factory=lambda: ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash"]
+        default_factory=lambda: ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash"]
     )
+    strong_nonblocking_fallback: list[str] = Field(default_factory=lambda: ["gemini-3.5-flash"])
     judge_models: list[str] = Field(default_factory=lambda: ["gemma-4-31b-it", "gemma-4-26b-a4b-it"])
     api_key: str = ""
     base_url: str = ""

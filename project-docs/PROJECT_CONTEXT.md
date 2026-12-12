@@ -101,10 +101,11 @@ Solution README must explain: setup, commands to reproduce `output.csv` and eval
 
 Evidence after `as_of`; secondary metric still inside its observation window (pending, not zero); ineligible ads/placements; scope caps and per-ad limits; engagement leader differing from objective leader; non-comparable A/B arms and small samples; competitor ads in the catalog; exact budget reconciliation; creative details that change the recommendation; 500 cases means cost, latency and retries matter.
 
-## 12. Status (updated after Phase 1)
+## 12. Status (updated after Phase 3)
 
-- **Phase 0 (recon) is COMPLETE** (`faa7b03`). **Phase 1 (skeleton, `code/store/`, `schema.py`, D11 37-sample reproduction) is COMPLETE** (`a9cb09a`, 6/6 pytest passing).
-- **Phase 2 (LLM client + tools) is IN PROGRESS.** Architecture reconciled per **D14**: deterministic code runs all mandatory Phase 2 evidence tools per case (recording every `evidence_id` into a lightweight trace), followed by ~1 structured-JSON reasoning call per case (workhorse Flash Lite pool: 1,000 RPD; rare repairs/escalations to strong tier: 80 RPD; Gemma 4 26B/31B for dev & evaluator judge with 16K TPM), plus `inspect_creative` cached across all cases by `(ad_id, model, prompt_hash)`. Response cache and Pacific-date (`America/Los_Angeles`) quota counters live in root `.cache/` (gitignored, excluded from `code.zip`).
+- **Phase 0 (`faa7b03`), Phase 1 (`a9cb09a`), Phase 2 (`e93532c`), and Phase 3 (Agent Core, Validator, Repair Loop, & 37-Sample Dev Benchmark) are COMPLETE.**
+- **Adjustments & results**: `strong_models` = `["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash"]` (60 RPD, `gemini-3.5-flash` non-blocking 4th fallback); `inspect_creative` cached by normalized `media_paths` (`80` unique visual media prewarmed, `0` fallbacks); `decision_metrics_json` attached from deterministic `packer.py` (`D16`); 37-sample dev scorecard: **37/37 hard-constraint pass, 34/37 exact allocation match, 37/37 metrics match, $1.35 unallocated MAE, 4/7 comparisons & creative-rec coverage, 0 fallbacks**.
+- **Next**: Phase 4 prompt tightening (runner-up allocation under caps, `net_value_per_dollar`, proposed tests/creative-rec recall) -> Phase 5 Evaluator -> Phase 6 500-case scored run.
 - Read order for a new AI: this file -> `AGENTS.md` -> `docs/DATA_NOTES.md` -> `problem_statement.md` -> `dataset/output_json.md` -> `project-docs/PLAN.md` -> `TASKS.md` -> `DECISIONS.md`. Then confirm to the owner what you understood and stop.
 
 ### Phase 0 findings (details in `docs/DATA_NOTES.md`)

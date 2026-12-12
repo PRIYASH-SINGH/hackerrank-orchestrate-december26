@@ -3,7 +3,7 @@
 > The coding agent updates this after every task. Status: `[ ]` todo, `[~]` in progress, `[x]` done and verified.
 > Rule: one phase at a time. After each phase, stop and wait for the user.
 
-## Current phase: 2
+## Current phase: 3
 
 ## Phase 0 — Recon (no code)
 - [x] Read `PROJECT_CONTEXT.md`, `AGENTS.md`, `problem_statement.md`, `dataset/output_json.md`, `SUBMISSION.md`, `agent_trace_instructions.md`
@@ -31,18 +31,17 @@
 - [x] `propose_test`
 - [x] Tool unit tests pass (14/14 mocked) + 4-call live API capability probe passes
 
-## Phase 3 — Agent loop
-- [ ] System prompt file (versioned)
-- [ ] Tool-calling loop + ledger
-- [ ] Required-evidence checklist
-- [ ] Tool-call cap + fallback
-- [ ] One request traced end to end
+## Phase 3 — Agent core, validator, repair loop, and 37-sample dev benchmark
+- [x] System prompts (`code/prompts/planner_v1.txt`, `d10_extractor_v1.txt`, `repair_v1.txt`)
+- [x] Deterministic Evidence Packer (`code/agent/packer.py`) + D10 extractor + `TraceLedger`
+- [x] Single-pass structured-JSON planner + 2-pass repair loop (`code/agent/planner.py`)
+- [x] Deterministic Hard-Constraint Validator + safe fallback (`code/agent/validator.py`)
+- [x] CLI `--prewarm-media`, `--samples`, `--case-id`, `--scored` + checkpointing (`code/main.py`)
+- [x] Dev-only 37-sample benchmark (`code/evaluation/sample_benchmark.py`): 37/37 hard-pass, 34/37 exact allocs
 
-## Phase 4 — Decision and validation
-- [ ] Structured plan model
-- [ ] Validator (eligibility, caps/limits, budget to the cent, schema, citations, as_of)
-- [ ] Repair pass + safe fallback
-- [ ] Render to `output.csv` columns
+## Phase 4 — Hardening & prompt refinement (before Phase 5 evaluator)
+- [ ] Refine prompt/validator for runner-up allocation under caps, `net_value_per_dollar`, and `proposed` test / creative rec recall (target >=36/37 on dev)
+- [ ] Test D10 free-text `net_value` & `incentive_cost_usd` extraction on representative scored cases before Phase 6
 
 ## Phase 5 — Evaluator
 - [ ] Hard-constraint checks

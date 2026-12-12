@@ -142,9 +142,15 @@ def test_inspect_creative_text_carousel_video_and_cache(tmp_path: Path) -> None:
     assert len(mock_llm.generate.call_args.kwargs["media_paths"]) == 3
     assert mock_llm.generate.call_count == 1
 
-    # Second call for same ad_id + model + prompt hits creative cache (0 extra LLM calls)
+    # Second call for same ad_id hits creative cache (0 extra LLM calls)
     res_car2 = inspect_creative(store, mock_llm, "ad_103", cache_dir=tmp_path)
     assert res_car2["cached"] is True
+    assert mock_llm.generate.call_count == 1
+
+    # Different ad_id sharing the exact same media_path (ad_104 shares ad_103's 3-frame carousel) also hits cache!
+    res_car_shared = inspect_creative(store, mock_llm, "ad_104", cache_dir=tmp_path)
+    assert res_car_shared["cached"] is True
+    assert res_car_shared["ad_id"] == "ad_104"
     assert mock_llm.generate.call_count == 1
 
     # 3. Video ad (ad_13) -> calls generate with .mp4 path

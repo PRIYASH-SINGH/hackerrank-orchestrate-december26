@@ -37,7 +37,7 @@ DEFAULT_LIMIT_RULES: list[tuple[str, ModelLimits]] = [
     ("gemini-4-hydrogen", ModelLimits(rpm=5, tpm=250_000, rpd=20)),
     ("gemini-3.8-flash", ModelLimits(rpm=5, tpm=250_000, rpd=20)),
     ("gemini-3.6-flash", ModelLimits(rpm=5, tpm=250_000, rpd=20)),
-    ("gemini-3.5-flash", ModelLimits(rpm=5, tpm=250_000, rpd=20)),
+    ("gemini-3.5-flash", ModelLimits(rpm=5, tpm=250_000, rpd=5)),
 ]
 
 

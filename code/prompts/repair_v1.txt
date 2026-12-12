@@ -1,0 +1,12 @@
+Your previous JSON plan failed deterministic hard-constraint validation. Fix ALL listed errors without inventing evidence or changing valid numbers from `candidate_metrics`.
+
+VALIDATION ERRORS TO FIX:
+{errors}
+
+Remember:
+- `sum(allocations) + unallocated_budget_usd == budget_usd` exactly.
+- Only allocate to `eligible == 1`, `max_spend_usd != 0.0`, `ad_source == "campaign"`, `secondary.status == "confirmed"`, and `secondary.meets_limit == true`, respecting both `scope.max_spend_usd` and active `ad_limits`.
+- Keep `decision_metrics_json` values/statuses/nulls exact to `candidate_metrics`.
+- Every `source_id` in `evidence_refs_json` and `creative_recommendations_json` MUST come from `valid_source_ids`.
+
+Return ONLY the corrected full JSON plan matching the schema.

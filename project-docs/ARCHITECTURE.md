@@ -42,11 +42,11 @@ dataset/marketing_requests.csv (500 cases) + SQLite files in dataset/
 | Data layer | Load CSVs, briefs, and read-only SQLite tables (`<= as_of`) into typed models | `code/store/` |
 | LLM client | Provider-agnostic Gemini client, structured JSON, cache, Pacific quota tracker | `code/llm/` |
 | Tools | Deterministic evidence retrieval & stats; each returns `evidence_id` + records trace | `code/tools/` |
-| Agent pipeline | Deterministic evidence packet + ~1 LLM reasoning call + rare repair (D14) | `code/agent/` |
-| Ledger | Store every tool call and result | `code/agent/ledger.py` |
-| Planner output | Structured plan model | `code/agent/planner.py` |
-| Validator | Deterministic eligibility, cap, budget, schema, citation and as_of checks | `code/schema.py` |
-| Evaluator | Hard checks, evidence checks, LLM judge, adversarial tests | `code/evaluation/` |
+| Agent pipeline | Deterministic evidence packer (`packer.py`), planner + 2-pass repair (`planner.py`), hard validator (`validator.py`) | `code/agent/` |
+| Ledger | Record every tool invocation and citable `evidence_id` | `code/tools/ledger.py` |
+| Prompts | Versioned system, D10 extraction, and repair prompts | `code/prompts/` |
+| Validator | Deterministic eligibility, cap, budget, schema, citation and as_of checks | `code/schema.py`, `code/agent/validator.py` |
+| Evaluator | Dev benchmark (`sample_benchmark.py`) + Phase 5 full-run checks & LLM judge | `code/evaluation/` |
 
 ## Tool contracts (names are provisional; fix exact fields after Phase 0 from the SQLite schemas)
 Every tool takes the case's `as_of` implicitly from the data layer and can never return later evidence.
