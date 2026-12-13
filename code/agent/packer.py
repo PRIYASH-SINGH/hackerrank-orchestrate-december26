@@ -114,6 +114,8 @@ def pack_case_evidence(
     llm_client: LLMClient | None,
     cfg: AppConfig,
     case_id: str,
+    *,
+    d10_terms_override: D10ExtractedTerms | None = None,
 ) -> tuple[CaseEvidencePacket, TraceLedger]:
     """Run all Phase 2 tools deterministically for case_id and precompute D11 candidate metrics."""
     req_ctx = get_request_context(store, case_id)
@@ -153,8 +155,10 @@ def pack_case_evidence(
         )
 
     # D10 free-text net_value extractor (only triggered on the 16 scored rows with missing outcome_value_usd).
-    d10_terms: D10ExtractedTerms | None = None
-    if req_ctx["flags"]["needs_question_term_extraction"] or req_ctx["flags"]["has_incentive_cost"]:
+    d10_terms: D10ExtractedTerms | None = d10_terms_override
+    if d10_terms is None and (
+        req_ctx["flags"]["needs_question_term_extraction"] or req_ctx["flags"]["has_incentive_cost"]
+    ):
         ad_meta = [
             {"ad_id": c["ad_id"], "ad_copy": c.get("ad_copy"), "brand": c.get("brand")}
             for c in creative_inspections

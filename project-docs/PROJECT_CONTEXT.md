@@ -101,12 +101,12 @@ Solution README must explain: setup, commands to reproduce `output.csv` and eval
 
 Evidence after `as_of`; secondary metric still inside its observation window (pending, not zero); ineligible ads/placements; scope caps and per-ad limits; engagement leader differing from objective leader; non-comparable A/B arms and small samples; competitor ads in the catalog; exact budget reconciliation; creative details that change the recommendation; 500 cases means cost, latency and retries matter.
 
-## 12. Status (updated after Phase 5A Pre-Flight + 25-Case Canary)
+## 12. Status (updated after Phase 5B 500-Case Scored Run & Evaluation)
 
-- **Phases 0–4 and 5A Pre-Flight + 25-Case Canary are COMPLETE.** (`planner_v2.txt` frozen per `D17`).
-- **5A Pre-flight**: `7fce73e` pushed; 37 `planner_v2` sample traces audited (`11/37` repair #1, `6/37` strong #2 -> `D17` strong-tier exhaustion overflows to Flash-Lite); bare `python3 code/main.py` defaults to `--scored`; hardcoding/eval-import scan clean (`0` hits across 30 files); `23/23` mocked pytest passing.
-- **25-case scored canary**: `25/25` `checks_hard` (hard/temporal/grounding) pass (`4.97s/case`, `28` `gemini-3.5-flash-lite` + `1` `gemini-4-hydrogen`, `3` repairs, `1` strong escalation, `0` fallbacks).
-- **Next**: Phase 5B — resume `--scored` from `25/500` to `500/500` -> root `output.csv`, run `--scored` Evaluator (`--judge-limit 40`), and package `code.zip` + `chat_transcript.zip`.
+- **Phases 0–4, 5A Canary, and 5B (500-case run + audit + evaluation) are COMPLETE.** (`planner_v2.txt` frozen per `D17`).
+- **5B Scored Output**: `output.csv` (`500` rows, `500/500` header/case_id/hard/temporal/grounding pass, `0` fallbacks). Full 500 traces = `529` live calls (`25` canary `29` calls + `475` resumed `500` calls), `25` repairs, `4` strong escalations, `2,432,736` tokens.
+- **5B Evaluator**: `code/evaluation/evaluation.md` & `usage_report.md` updated (`3/3` adversarial PASS; Gemma 4 `gemma-4-31b-it` indicative judge `37/40` PASS across all 25 repaired + 15 stratified cases).
+- **Next**: Failure analysis / model comparison / `code/README.md` + `code.zip` & `chat_transcript.zip` packaging.
 - Read order for a new AI: this file -> `AGENTS.md` -> `docs/DATA_NOTES.md` -> `problem_statement.md` -> `dataset/output_json.md` -> `project-docs/PLAN.md` -> `TASKS.md` -> `DECISIONS.md`. Then confirm to the owner what you understood and stop.
 
 ### Phase 0 findings (details in `docs/DATA_NOTES.md`)

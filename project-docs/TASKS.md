@@ -47,11 +47,11 @@
 - [x] Built full Evaluator (`checks_hard.py`, `adversarial.py`, `judge.py`, `evaluator.py`, `main.py`, `judge_v1.txt`) + mocked unit tests (`20/20` passing)
 - [x] Ran Evaluator on 37 samples: 37/37 hard/temporal/grounding, 3/3 adversarial, 11/12 Gemma 4 judge -> wrote `evaluation.md` & `usage_report.md`
 
-## Phase 5 — Full 500-case Scored Run, Scored Eval, & Packaging (In Progress: 5A Done)
+## Phase 5 — Full 500-case Scored Run, Scored Eval, & Packaging (In Progress: 5B Done)
 - [x] Phase 5A pre-flight: pushed `7fce73e`; audited 37 `planner_v2` traces; added strong->workhorse overflow (`D17`); defaulted bare `python3 code/main.py` to `--scored`; `planner_v2.txt` frozen; 0 hardcoding/evaluation-import hits; 23/23 mocked tests passing
 - [x] Phase 5A 25-case scored canary (`--scored --limit 25`): 25/25 `checks_hard` pass, 0 fallbacks, 4.97s/case
-- [ ] Phase 5B: run `--scored` across remaining 475/500 requests -> root `output.csv` (500 rows)
-- [ ] Run Evaluator (`--scored --judge-limit 40`) -> final `evaluation.md` & `usage_report.md`
+- [x] Phase 5B: run `--scored` across remaining 475/500 requests -> root `output.csv` (500 rows) & backfilled 3 early canary D10 trace payloads (`500/500` standalone `checks_hard` pass)
+- [x] Run Evaluator (`--scored --judge-limit 40`) -> final `evaluation.md` & `usage_report.md` (with canary/resumed reconciliation & dev-set/indicative labels)
 - [ ] Model comparison / ablations / failure analysis / `code/README.md` + `code.zip` & `chat_transcript.zip` packaging
 
 ## Phase 5 — Evaluator

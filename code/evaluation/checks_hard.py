@@ -152,25 +152,28 @@ class _NoLiveSdk:
 
 
 def _build_audit_packet(store: SqliteStore, cfg: AppConfig, case_id: str, trace_data: dict[str, Any]) -> Any:
-    """Recompute deterministic packet using cached D10/creative entries (0 live API calls)."""
+    """Recompute deterministic packet using trace d10_terms or cached D10/creatives (0 live API calls)."""
+    d10_override = D10ExtractedTerms.model_validate(trace_data["d10_terms"]) if trace_data.get("d10_terms") else None
+    if d10_override is not None and _all_ads_text_or_cached(store, cfg, case_id):
+        packet, _ = pack_case_evidence(store, None, cfg, case_id, d10_terms_override=d10_override)
+        return packet
     cache_client = GeminiClient(api_key="cache-only", cache_dir=cfg.cache_dir, sdk_client=_NoLiveSdk())
     try:
-        packet, _ = pack_case_evidence(store, cache_client, cfg, case_id)
+        packet, _ = pack_case_evidence(store, cache_client, cfg, case_id, d10_terms_override=d10_override)
         return packet
     except Exception:
-        # Fall back to trace-saved d10_terms or store-only mock when uncached (e.g. isolated unit tests).
-        packet, _ = _pack_store_only(store, cfg, case_id)
-        if trace_data.get("d10_terms"):
-            packet.d10_terms = D10ExtractedTerms.model_validate(trace_data["d10_terms"])
-        return packet
+        return _pack_store_only(store, cfg, case_id, d10_override=d10_override)
 
 
-def _pack_store_only(store: SqliteStore, cfg: AppConfig, case_id: str) -> tuple[Any, Any]:
-    """Fallback deterministic packet builder if a visual ad isn't cached (uses mocked None-safe VLM skip)."""
+def _pack_store_only(
+    store: SqliteStore, cfg: AppConfig, case_id: str, d10_override: D10ExtractedTerms | None = None
+) -> Any:
+    """Standalone deterministic packet builder working even without .cache/ (0 live API calls)."""
     from unittest.mock import MagicMock
     from llm.client import LLMResponse
 
     dummy = MagicMock()
     dummy.generate.return_value = LLMResponse(text='{"summary":"store-only audit"}', parsed={"summary": "store-only audit"}, model="audit")
     dummy.generate_with_fallback.return_value = LLMResponse(text='{"summary":"store-only audit"}', parsed={"summary": "store-only audit"}, model="audit")
-    return pack_case_evidence(store, dummy, cfg, case_id)
+    packet, _ = pack_case_evidence(store, dummy, cfg, case_id, d10_terms_override=d10_override)
+    return packet

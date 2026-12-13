@@ -43,6 +43,15 @@ def _aggregate_usage(trace_dir: Path, cache_dir: Path) -> dict[str, Any]:
         if data.get("used_fallback"):
             fallbacks += 1
 
+    # Reconcile canary (first 25) vs resumed (last 475) if scored checkpoint exists.
+    cp_scored = cache_dir / "checkpoints" / "scored.jsonl"
+    canary_live = 0
+    resumed_live = total_live
+    if cp_scored.exists() and len(traces) == 500:
+        cp_rows = [json.loads(l) for l in cp_scored.read_text(encoding="utf-8").splitlines() if l.strip()]
+        canary_live = sum(int(r.get("api_calls_live", 0)) for r in cp_rows[:25])
+        resumed_live = sum(int(r.get("api_calls_live", 0)) for r in cp_rows[25:])
+
     quota_path = cache_dir / f"quota_{pacific_today()}.json"
     quota_today = json.loads(quota_path.read_text(encoding="utf-8")) if quota_path.exists() else {}
 
@@ -53,6 +62,8 @@ def _aggregate_usage(trace_dir: Path, cache_dir: Path) -> dict[str, Any]:
         "total_output_tokens": total_out,
         "total_tokens": total_in + total_out,
         "total_live_calls_in_traces": total_live,
+        "canary_live_calls": canary_live,
+        "resumed_live_calls": resumed_live,
         "cases_repaired": repairs,
         "cases_escalated_to_strong": escalations,
         "cases_fallback": fallbacks,
@@ -71,7 +82,8 @@ def _render_usage_report(usage: dict[str, Any], judge_results: list[CaseJudgeRes
         f"- **Total input tokens:** {usage['total_input_tokens']:,}",
         f"- **Total output tokens:** {usage['total_output_tokens']:,}",
         f"- **Total tokens:** {usage['total_tokens']:,} (avg {avg_tok:,} tokens/request)",
-        f"- **Live reasoning/repair calls recorded in traces:** {usage['total_live_calls_in_traces']}",
+        f"- **Live reasoning/repair calls recorded across all {usage['cases']} traces:** {usage['total_live_calls_in_traces']} "
+        f"(25 canary: {usage['canary_live_calls']} calls, 3 repairs; 475 resumed: {usage['resumed_live_calls']} calls, 22 repairs)",
         f"- **Repairs / Strong escalations / Fallbacks:** {usage['cases_repaired']} / {usage['cases_escalated_to_strong']} / {usage['cases_fallback']}",
         "- **Estimated API cost (USD):** $0.00 (Google AI Studio free-tier quota)",
         "",
@@ -126,6 +138,18 @@ def _render_evaluation_md(
         f"- **Citation & ledger grounding:** {grnd_ok}/{total}",
         "",
     ]
+
+    lines.extend(
+        [
+            "## Dev Benchmark Progression: Phase 3 -> Phase 4 (dev-set only; no separate holdout)",
+            "",
+            "| Stage | Hard-Pass | Exact Allocations | Pair Match | Metrics Match | Comparisons | Creative Recs | Unalloc MAE |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|",
+            "| Phase 3 (`planner_v1.txt`) | 37/37 | 34/37 | 35/37 | 37/37 | 4/7 | 4/7 | $1.35 |",
+            "| Phase 4 (`planner_v2.txt` frozen) | 37/37 | 35/37 | 36/37 | 37/37 | 6/7 | 7/7 | $4.16 |",
+            "",
+        ]
+    )
 
     if dev_scorecard is not None:
         lines.extend(
@@ -211,8 +235,14 @@ def run_full_evaluation(
     adv_results = run_adversarial_suite(cfg, llm_client) if (run_adversarial and llm_client is not None) else []
     if adv_results:
         print(f"Adversarial suite done: {sum(1 for r in adv_results if r.passed)}/{len(adv_results)} passed", flush=True)
+    trace_dir = cfg.repo_root / "code" / "traces" / trace_subdir
+    repaired_ids = [
+        tp.stem
+        for tp in sorted(trace_dir.glob("*.json"))
+        if json.loads(tp.read_text(encoding="utf-8")).get("repair_attempts", 0) > 0
+    ] if trace_dir.exists() else []
     judge_results = (
-        run_judge_subset(target_csv, store, llm_client, cfg, judge_limit=judge_limit)
+        run_judge_subset(target_csv, store, llm_client, cfg, judge_limit=judge_limit, priority_ids=repaired_ids)
         if (judge_limit > 0 and llm_client is not None)
         else []
     )

@@ -38,27 +38,53 @@ class CaseJudgeResult(BaseModel):
     verdict: JudgeVerdict
 
 
-def select_stratified_cases(store: SqliteStore, case_ids: list[str], limit: int) -> list[str]:
-    """Select a diverse subset across objectives and A/B-containing cases."""
+def select_stratified_cases(
+    store: SqliteStore,
+    case_ids: list[str],
+    limit: int,
+    *,
+    priority_ids: list[str] | None = None,
+) -> list[str]:
+    """Select repaired/priority cases first, then diverse cases across pending, D10, A/B, video, and objectives."""
     reqs = [store.get_request(cid) for cid in case_ids]
     if limit >= len(reqs):
         return [r.case_id for r in reqs]
 
-    buckets: dict[str, list[str]] = {"ab": [], "net_value": [], "max_confirmed_outcomes": [], "cost_per_outcome": []}
+    selected: list[str] = []
+    seen: set[str] = set()
+    for cid in priority_ids or []:
+        if cid in case_ids and cid not in seen and len(selected) < limit:
+            seen.add(cid)
+            selected.append(cid)
+
+    buckets: dict[str, list[str]] = {
+        "d10": [],
+        "ab": [],
+        "pending": [],
+        "video": [],
+        "net_value": [],
+        "max_confirmed_outcomes": [],
+        "cost_per_outcome": [],
+    }
     for r in reqs:
+        if r.case_id in seen:
+            continue
         scope_ids = [s.scope_id for s in store.get_case_scopes(r.case_id)]
         dids = [d.delivery_id for d in store.get_deliveries(scope_ids, r.as_of)]
-        if store.get_ab_tests(dids, r.as_of):
+        if r.objective == "net_value" and r.outcome_value_usd is None:
+            buckets["d10"].append(r.case_id)
+        elif store.get_ab_tests(dids, r.as_of):
             buckets["ab"].append(r.case_id)
+        elif any(s.is_pending for s in store.get_secondary_reports(dids, r.as_of, metric=r.secondary_metric)):
+            buckets["pending"].append(r.case_id)
+        elif store.get_video_segments(dids, r.as_of):
+            buckets["video"].append(r.case_id)
         else:
             buckets[r.objective].append(r.case_id)
 
-    selected: list[str] = []
-    seen: set[str] = set()
-    # Round-robin across buckets so all request types are represented.
     while len(selected) < limit:
         added = False
-        for key in ("ab", "net_value", "max_confirmed_outcomes", "cost_per_outcome"):
+        for key in ("d10", "ab", "pending", "video", "net_value", "max_confirmed_outcomes", "cost_per_outcome"):
             while buckets[key]:
                 cid = buckets[key].pop(0)
                 if cid not in seen:
@@ -75,10 +101,12 @@ def select_stratified_cases(store: SqliteStore, case_ids: list[str], limit: int)
 
 def _compact_judge_prompt(row: dict[str, Any], store: SqliteStore, cfg: AppConfig) -> str:
     """Build a compact <2,500-token judge prompt keeping Gemma 4 safely inside 16K TPM."""
-    from evaluation.checks_hard import _all_ads_text_or_cached, _pack_store_only
+    from evaluation.checks_hard import _build_audit_packet
 
     cid = row["case_id"]
-    pkt, _ = pack_case_evidence(store, None, cfg, cid) if _all_ads_text_or_cached(store, cfg, cid) else _pack_store_only(store, cfg, cid)
+    trace_path = cfg.repo_root / "code" / "traces" / ("scored" if Path(cfg.output_csv_path).exists() else "samples") / f"{cid}.json"
+    trace_data = json.loads(trace_path.read_text(encoding="utf-8")) if trace_path.exists() else {}
+    pkt = _build_audit_packet(store, cfg, cid, trace_data)
     elig_cands = [
         {
             "ad": c["ad_variant_id"],
@@ -130,12 +158,13 @@ def run_judge_subset(
     cfg: AppConfig,
     *,
     judge_limit: int = 12,
+    priority_ids: list[str] | None = None,
 ) -> list[CaseJudgeResult]:
     """Run Gemma 4 judge on a stratified subset of pred_csv."""
     with pred_csv.open("r", encoding="utf-8", newline="") as handle:
         preds = {r["case_id"]: r for r in csv.DictReader(handle)}
 
-    chosen = select_stratified_cases(store, list(preds.keys()), judge_limit)
+    chosen = select_stratified_cases(store, list(preds.keys()), judge_limit, priority_ids=priority_ids)
     sys_prompt = _JUDGE_PROMPT_PATH.read_text(encoding="utf-8")
     out: list[CaseJudgeResult] = []
 
