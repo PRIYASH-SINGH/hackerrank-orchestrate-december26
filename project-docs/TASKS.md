@@ -52,7 +52,8 @@
 - [x] Phase 5A 25-case scored canary (`--scored --limit 25`): 25/25 `checks_hard` pass, 0 fallbacks, 4.97s/case
 - [x] Phase 5B: run `--scored` across remaining 475/500 requests -> root `output.csv` (500 rows) & backfilled 3 early canary D10 trace payloads (`500/500` standalone `checks_hard` pass)
 - [x] Run Evaluator (`--scored --judge-limit 40`) -> final `evaluation.md` & `usage_report.md` (with canary/resumed reconciliation & dev-set/indicative labels)
-- [ ] Model comparison / ablations / failure analysis / `code/README.md` + `code.zip` & `chat_transcript.zip` packaging
+- [x] Failure analysis on 3 Gemma 4 fails (`case_535`, `case_54`, `case_63`) & authored `code/README.md`
+- [ ] Package `code.zip` & `chat_transcript.zip` and verify submission artifacts
 
 ## Phase 5 — Evaluator
 - [ ] Hard-constraint checks
