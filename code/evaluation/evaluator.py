@@ -43,15 +43,6 @@ def _aggregate_usage(trace_dir: Path, cache_dir: Path) -> dict[str, Any]:
         if data.get("used_fallback"):
             fallbacks += 1
 
-    # Reconcile canary (first 25) vs resumed (last 475) if scored checkpoint exists.
-    cp_scored = cache_dir / "checkpoints" / "scored.jsonl"
-    canary_live = 0
-    resumed_live = total_live
-    if cp_scored.exists() and len(traces) == 500:
-        cp_rows = [json.loads(l) for l in cp_scored.read_text(encoding="utf-8").splitlines() if l.strip()]
-        canary_live = sum(int(r.get("api_calls_live", 0)) for r in cp_rows[:25])
-        resumed_live = sum(int(r.get("api_calls_live", 0)) for r in cp_rows[25:])
-
     quota_path = cache_dir / f"quota_{pacific_today()}.json"
     quota_today = json.loads(quota_path.read_text(encoding="utf-8")) if quota_path.exists() else {}
 
@@ -62,8 +53,6 @@ def _aggregate_usage(trace_dir: Path, cache_dir: Path) -> dict[str, Any]:
         "total_output_tokens": total_out,
         "total_tokens": total_in + total_out,
         "total_live_calls_in_traces": total_live,
-        "canary_live_calls": canary_live,
-        "resumed_live_calls": resumed_live,
         "cases_repaired": repairs,
         "cases_escalated_to_strong": escalations,
         "cases_fallback": fallbacks,
@@ -82,8 +71,7 @@ def _render_usage_report(usage: dict[str, Any], judge_results: list[CaseJudgeRes
         f"- **Total input tokens:** {usage['total_input_tokens']:,}",
         f"- **Total output tokens:** {usage['total_output_tokens']:,}",
         f"- **Total tokens:** {usage['total_tokens']:,} (avg {avg_tok:,} tokens/request)",
-        f"- **Live reasoning/repair calls recorded across all {usage['cases']} traces:** {usage['total_live_calls_in_traces']} "
-        f"(25 canary: {usage['canary_live_calls']} calls, 3 repairs; 475 resumed: {usage['resumed_live_calls']} calls, 22 repairs)",
+        f"- **Live reasoning/repair calls recorded across all {usage['cases']} traces:** {usage['total_live_calls_in_traces']}",
         f"- **Repairs / Strong escalations / Fallbacks:** {usage['cases_repaired']} / {usage['cases_escalated_to_strong']} / {usage['cases_fallback']}",
         "- **Estimated API cost (USD):** $0.00 (Google AI Studio free-tier quota)",
         "",
@@ -201,6 +189,11 @@ def _render_evaluation_md(
     judge_map = {j.case_id: j for j in judge_results}
     lines.extend(
         [
+            "## Known Limitations",
+            "",
+            "- **Forward-cap historical-spend confusion (`5/500` scored cases)**: `case_327`, `case_459`, `case_535`, `case_555`, and `case_621` subtracted historical `spend_usd` from forward `scope.max_spend_usd` or treated `spend_usd >= active_ad_limit_usd` as exhausted. Every general input-only predicate for this pattern matched `27–463` cases (exceeding the strict `<= 25` blast-radius gate for targeted re-run), so those 5 failures are preserved and documented rather than altering ~27–463 working plans.",
+            "- **No separate labeled holdout split**: All `37` worked plans in `dataset/sample_output.csv` served as the dev set.",
+            "",
             "## Per-Case Verdicts",
             "",
             "| `case_id` | Verdict | Hard | Temporal | Grounding | Trace | Notes |",
@@ -235,14 +228,21 @@ def run_full_evaluation(
     adv_results = run_adversarial_suite(cfg, llm_client) if (run_adversarial and llm_client is not None) else []
     if adv_results:
         print(f"Adversarial suite done: {sum(1 for r in adv_results if r.passed)}/{len(adv_results)} passed", flush=True)
+    from agent.packer import is_indivisible_block_case
+    from tools.get_ad_limits import get_ad_limits
+
     trace_dir = cfg.repo_root / "code" / "traces" / trace_subdir
-    repaired_ids = [
-        tp.stem
-        for tp in sorted(trace_dir.glob("*.json"))
-        if json.loads(tp.read_text(encoding="utf-8")).get("repair_attempts", 0) > 0
-    ] if trace_dir.exists() else []
+    priority_ids: list[str] = []
+    if trace_dir.exists():
+        for tp in sorted(trace_dir.glob("*.json")):
+            cid = tp.stem
+            tdata = json.loads(tp.read_text(encoding="utf-8"))
+            req = store.get_request(cid)
+            lims = get_ad_limits(store, cid)["active_limits"]
+            if tdata.get("repair_attempts", 0) > 0 or is_indivisible_block_case(req.question, lims):
+                priority_ids.append(cid)
     judge_results = (
-        run_judge_subset(target_csv, store, llm_client, cfg, judge_limit=judge_limit, priority_ids=repaired_ids)
+        run_judge_subset(target_csv, store, llm_client, cfg, judge_limit=judge_limit, priority_ids=priority_ids)
         if (judge_limit > 0 and llm_client is not None)
         else []
     )

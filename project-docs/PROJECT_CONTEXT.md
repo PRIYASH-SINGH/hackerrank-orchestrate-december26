@@ -107,7 +107,7 @@ Evidence after `as_of`; secondary metric still inside its observation window (pe
 - **5B Scored Output**: `output.csv` (`500` rows, `500/500` header/case_id/hard/temporal/grounding pass, `0` fallbacks). Full 500 traces = `529` live calls (`25` canary `29` calls + `475` resumed `500` calls), `25` repairs, `4` strong escalations, `2,432,736` tokens.
 - **5B Evaluator**: `code/evaluation/evaluation.md` & `usage_report.md` updated (`3/3` adversarial PASS; Gemma 4 `gemma-4-31b-it` indicative judge `37/40` PASS across all 25 repaired + 15 stratified cases).
 - **Next**: Package `code.zip` and `chat_transcript.zip` for submission.
-- **Failure analysis & README**: Verified all 3 Gemma 4 fails (`case_535` forward-cap subtraction affecting 5/500; `case_54` & `case_63` indivisible-block waterfalling/projection affecting 10/500) as real planner defects (`(b)`), and wrote `code/README.md`.
+- **Phase 5B-fix (D18)**: Added indivisible-block validator checks & `packer.py` `block_projected_outcomes` (`planner_v2.txt` frozen; dropped `(b)` after narrowed predicates hit `27–463 > 25`). Re-ran only the `10` block cases (`10` calls, `0` repairs, `0` fallbacks; all `10/10` improved; `490` unaffected rows byte-identical). Verified `24/24` pytest, `0` hardcoding hits, `500/500` deterministic checks, `3/3` adversarial, and `39/40` indicative Gemma 4 pass (`case_535` + `4` sibling forward-cap cases documented as known limitation).
 - Read order for a new AI: this file -> `AGENTS.md` -> `docs/DATA_NOTES.md` -> `problem_statement.md` -> `dataset/output_json.md` -> `project-docs/PLAN.md` -> `TASKS.md` -> `DECISIONS.md`. Then confirm to the owner what you understood and stop.
 
 ### Phase 0 findings (details in `docs/DATA_NOTES.md`)

@@ -112,6 +112,7 @@ def _compact_judge_prompt(row: dict[str, Any], store: SqliteStore, cfg: AppConfi
             "ad": c["ad_variant_id"],
             "scope": c["scope"]["scope_id"],
             "cap": c["effective_max_allocation_usd"],
+            **({"spend_usd": c["spend_usd"], "block_projected_outcomes": c["block_projected_outcomes"]} if "block_projected_outcomes" in c else {}),
             "p": c["primary"],
             "s": {"val": c["secondary"]["value"], "status": c["secondary"]["status"], "meets": c["secondary"]["meets_limit"]},
         }

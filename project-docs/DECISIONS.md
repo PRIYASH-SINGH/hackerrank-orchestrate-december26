@@ -112,6 +112,13 @@
 - **Risk:** slightly lower repair success rate on strong-exhausted overflow cases; mitigated by workhorse `gemini-3.1-flash-lite` parity (5/5 exact in Phase 4).
 - **Status:** accepted.
 
+## D18 — Phase 5B-fix: Selective indivisible-block enforcement (`<=25` gate) and exclusion of broad forward-cap trigger
+- **Decision:** add general indivisible-block hard checks in `code/agent/validator.py` (enforcing at most one complete block and no partial placements) plus `packer.py` `block_projected_outcomes` (`floor(block_quote * outcomes / spend_usd)`) on the `10/500` indivisible-block cases, leaving `planner_v2.txt` frozen; drop the `(b)` forward-cap `packer.py` note after every general input-only `(b)` predicate matched `27–463` cases (`> 25` blast-radius gate), preserving `490/500` byte-identical rows and documenting the `5` forward-cap subtraction failures as a known limitation.
+- **Why:** `problem_statement.md` and `37/37` `sample_output.csv` rows confirm `max_spend_usd` and `ad_limits` are forward-only caps. The `10`-case targeted rerun improved all `10/10` block cases cleanly (`0` repairs, `0` fallbacks, `500/500` deterministic pass, `39/40` indicative Gemma 4 pass) while ensuring zero regression on `490` untouched cases.
+- **Alternatives rejected:** running `37–463` cases for `(b)` (exceeds the strict `<= 25` blast-radius gate); editing `planner_v2.txt` (would change prompts across all 500 cases).
+- **Risk:** `5/500` historical-spend subtraction failures remain in `output.csv`; mitigated by explicit disclosure in `code/evaluation/evaluation.md` and `code/README.md`.
+- **Status:** accepted.
+
 ## Template
 ### Dn — Title
 - **Decision:**

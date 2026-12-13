@@ -30,6 +30,18 @@ from tools import (
 _D10_PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "d10_extractor_v1.txt"
 
 
+def is_indivisible_block_case(question: str, active_limits: list[dict[str, Any]]) -> bool:
+    """Return True when request rules or active ad limits specify indivisible complete blocks."""
+    q_low = (question or "").lower()
+    if "no partial block" in q_low or "at most one complete block" in q_low:
+        return True
+    for lim in active_limits:
+        reason_low = str(lim.get("reason") or "").lower()
+        if "indivisible" in reason_low or "no partial placement" in reason_low or "full block price" in reason_low:
+            return True
+    return False
+
+
 class AdContributionTerm(BaseModel):
     """Per-ad economic contribution terms extracted from free-text request question."""
 
@@ -287,50 +299,66 @@ def pack_case_evidence(
                 ad_limit_below_scope_cap = True
             effective_max = lim_val if effective_max is None else min(effective_max, lim_val)
 
-        candidate_metrics.append(
-            {
-                "ad_variant_id": aid,
-                "scope": {"scope_id": sid},
-                "region": s_info.get("region"),
-                "scope_status": s_info.get("scope_status", "unknown"),
-                "eligible": s_info.get("eligible") == 1,
-                "scope_max_spend_usd": scope_cap,
-                "active_ad_limit_usd": act_lim["max_spend_usd"] if act_lim else None,
-                "ad_limit_below_scope_cap": ad_limit_below_scope_cap,
-                "upcoming_ad_limit": upc_lim,
-                "effective_max_allocation_usd": effective_max,
-                "delivery_ids": dids,
-                "spend_usd": spend,
-                "qualifying_outcomes": qualifying,
-                "projected_outcomes": projected_outcomes,
-                "net_value_per_dollar": nv_per_dollar,
-                "secondary_settles_on": settles_on,
-                "primary": {
-                    "name": objective,
-                    "value": p_val,
-                    "unit": primary_unit,
-                    "status": p_status,
-                },
-                "secondary": {
-                    "name": req_ctx["secondary_metric"],
-                    "value": sec_rate,
-                    "unit": "percent",
-                    "status": sec_status,
-                    "operator": req_ctx["secondary_operator"],
-                    "limit": req_ctx["secondary_limit_pct"],
-                    "meets_limit": meets_limit,
-                    "numerator": sec_num,
-                    "denominator": sec_den,
-                },
-            }
-        )
+        cand_item: dict[str, Any] = {
+            "ad_variant_id": aid,
+            "scope": {"scope_id": sid},
+            "region": s_info.get("region"),
+            "scope_status": s_info.get("scope_status", "unknown"),
+            "eligible": s_info.get("eligible") == 1,
+            "scope_max_spend_usd": scope_cap,
+            "active_ad_limit_usd": act_lim["max_spend_usd"] if act_lim else None,
+            "ad_limit_below_scope_cap": ad_limit_below_scope_cap,
+            "upcoming_ad_limit": upc_lim,
+            "effective_max_allocation_usd": effective_max,
+            "delivery_ids": dids,
+            "spend_usd": spend,
+            "qualifying_outcomes": qualifying,
+            "projected_outcomes": projected_outcomes,
+            "net_value_per_dollar": nv_per_dollar,
+            "secondary_settles_on": settles_on,
+            "primary": {
+                "name": objective,
+                "value": p_val,
+                "unit": primary_unit,
+                "status": p_status,
+            },
+            "secondary": {
+                "name": req_ctx["secondary_metric"],
+                "value": sec_rate,
+                "unit": "percent",
+                "status": sec_status,
+                "operator": req_ctx["secondary_operator"],
+                "limit": req_ctx["secondary_limit_pct"],
+                "meets_limit": meets_limit,
+                "numerator": sec_num,
+                "denominator": sec_den,
+            },
+        }
+        candidate_metrics.append(cand_item)
+
+    # Selective (a) indivisible-block projection + ranking (0 impact on other 490 cases).
+    indiv_block = is_indivisible_block_case(req_ctx["question"], lim_res["active_limits"])
+    if indiv_block:
+        for c in candidate_metrics:
+            blk = c.get("active_ad_limit_usd")
+            sp = float(c.get("spend_usd") or 0.0)
+            q_out = c.get("qualifying_outcomes")
+            if blk is not None and sp > 0 and q_out is not None:
+                c["indivisible_block_usd"] = float(blk)
+                c["block_projected_outcomes"] = math.floor(float(blk) * int(q_out) / sp)
+                c["indivisible_block_rule"] = (
+                    "At most one complete block at active_ad_limit_usd; NO partial blocks or multi-block splits. "
+                    "Choose the single affordable guardrail-passing block maximizing block_projected_outcomes."
+                )
 
     # Sort candidates so eligible, guardrail-passing, best-objective options appear first.
     def _sort_key(c: dict[str, Any]) -> tuple[int, int, float]:
         is_elig = 0 if (c["eligible"] and c["scope_status"] == "eligible") else 1
         passes = 0 if c["secondary"]["meets_limit"] is True else (1 if c["secondary"]["status"] == "pending" else 2)
         pval = c["primary"]["value"]
-        if pval is None:
+        if indiv_block and c.get("block_projected_outcomes") is not None:
+            obj_rank = -float(c["block_projected_outcomes"])
+        elif pval is None:
             obj_rank = 1e9
         elif objective == "cost_per_outcome":
             obj_rank = float(pval)

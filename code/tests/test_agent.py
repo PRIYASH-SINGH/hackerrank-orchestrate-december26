@@ -314,3 +314,66 @@ def test_mid_batch_workhorse_failover_and_checkpoints(tmp_path: Path, monkeypatc
     assert "gemini-3.1-flash-lite" in models_across
     for r in scored_2:
         assert (tmp_path / "code" / "traces" / "scored" / f"{r.case_id}.json").exists()
+
+
+def test_indivisible_block_validator_and_selective_packer_annotations(tmp_path: Path) -> None:
+    """Validator rejects partial/multi-block splits and packer annotates only block/forward-cap cases."""
+    cfg = load_config()
+    cfg.cache_dir = tmp_path
+    store = SqliteStore(DATASET_DIR)
+
+    mock_llm = MagicMock()
+    mock_llm.generate.return_value = LLMResponse(
+        text='{"summary": "ok"}',
+        parsed={"summary": "ok", "observations": []},
+        model="gemini-3.5-flash-lite",
+    )
+
+    # 1. Unaffected sample case has zero block/forward-cap annotations
+    pkt_ok, _ = pack_case_evidence(store, mock_llm, cfg, "case_01")
+    for c in pkt_ok.candidate_metrics:
+        assert "block_projected_outcomes" not in c
+        assert "forward_cap_note" not in c
+
+    # 2. Indivisible-block case annotates block_projected_outcomes & enforces single complete block
+    pkt_blk, _ = pack_case_evidence(store, mock_llm, cfg, "case_54")
+    cands_blk = [c for c in pkt_blk.candidate_metrics if c["eligible"]]
+    assert cands_blk[0]["block_projected_outcomes"] > cands_blk[1]["block_projected_outcomes"]
+    assert "indivisible_block_rule" in cands_blk[0]
+
+    fb_blk = build_safe_fallback(pkt_blk)
+    bad_partial = dict(fb_blk)
+    bad_partial["allocations_json"] = json.dumps(
+        [{"ad_variant_id": cands_blk[0]["ad_variant_id"], "scope": cands_blk[0]["scope"], "allocation_usd": 89.0}]
+    )
+    bad_partial["unallocated_budget_usd"] = str(pkt_blk.budget_usd - 89.0)
+    res_partial = validate_plan(bad_partial, pkt_blk)
+    assert not res_partial.ok
+    assert any("Partial block not allowed" in e for e in res_partial.errors)
+
+    bad_multi = dict(fb_blk)
+    bad_multi["allocations_json"] = json.dumps(
+        [
+            {"ad_variant_id": cands_blk[1]["ad_variant_id"], "scope": cands_blk[1]["scope"], "allocation_usd": cands_blk[1]["active_ad_limit_usd"]},
+            {"ad_variant_id": cands_blk[0]["ad_variant_id"], "scope": cands_blk[0]["scope"], "allocation_usd": pkt_blk.budget_usd - cands_blk[1]["active_ad_limit_usd"]},
+        ]
+    )
+    bad_multi["unallocated_budget_usd"] = "0"
+    res_multi = validate_plan(bad_multi, pkt_blk)
+    assert not res_multi.ok
+    assert any("at most one complete block" in e for e in res_multi.errors)
+
+    # Single complete block passes validator
+    good_blk = dict(fb_blk)
+    blk_amt = cands_blk[0]["active_ad_limit_usd"]
+    good_blk["allocations_json"] = json.dumps(
+        [{"ad_variant_id": cands_blk[0]["ad_variant_id"], "scope": cands_blk[0]["scope"], "allocation_usd": blk_amt}]
+    )
+    good_blk["unallocated_budget_usd"] = str(pkt_blk.budget_usd - blk_amt)
+    assert validate_plan(good_blk, pkt_blk).ok
+
+    # 3. Non-block cases (including single-scope forward-cap) remain completely untouched
+    pkt_fwd, _ = pack_case_evidence(store, mock_llm, cfg, "case_535")
+    for c in pkt_fwd.candidate_metrics:
+        assert "block_projected_outcomes" not in c
+        assert "forward_cap_note" not in c

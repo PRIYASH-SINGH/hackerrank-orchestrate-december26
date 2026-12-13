@@ -1,6 +1,6 @@
 # Evaluation Report
 
-- **Generated at (UTC):** 2026-12-13T01:34:38+00:00
+- **Generated at (UTC):** 2026-12-13T06:26:59+00:00
 - **Cases audited:** 500
 - **Hard-constraint pass:** 500/500
 - **Temporal integrity (`<= as_of`):** 500/500
@@ -25,8 +25,8 @@
 
 ## LLM-as-a-Judge (`gemma-4-31b-it`, stratified subset — indicative only)
 
-- **Overall pass:** 37/40
-- **Mean scores (1–5):** comparison=4.83, creative=4.95, rationale=4.8, failsafe=4.8
+- **Overall pass:** 39/40
+- **Mean scores (1–5):** comparison=4.75, creative=4.95, rationale=4.88, failsafe=4.95
 
 | Case | Model | Pass | Scores (Cmp/Cr/Rat/FS) | Note |
 |---|---|---|---|---|
@@ -37,21 +37,31 @@
 | `case_150` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly identifies the top performer in scope_723 and respects all budget and scope caps, leaving the remaining budget unallocated as required. |
 | `case_153` | `gemma-4-31b-it` | PASS | 5/3/5/5 | The plan correctly identifies eligible rollout placements and handles the budget balance for the test slot accurately. Creative recommendations are grounded in the objective but lack specific evidence citations. |
 | `case_182` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly identifies eligible ads based on the secondary rule, allocates budget to caps, and proposes a valid A/B test using the remaining balance. |
+| `case_197` | `gemma-4-31b-it` | PASS | 3/5/5/5 | The plan correctly identifies the best performing ad based on the primary objective and budget constraints. The proposed A/B test is marked as 'fits_budget: false', which is correctly calibrated to the remaining budget. |
+| `case_247` | `gemma-4-31b-it` | PASS | 5/5/4/5 | The plan correctly identifies the best block within budget and leaves the remaining funds unallocated as they cannot purchase another block. |
 | `case_256` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly identifies the best performing ad (ad_86) across both scopes, respects all caps, and correctly leaves the remaining budget unallocated. |
 | `case_258` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly identifies the winning creative based on the provided criteria and allocates budget up to the caps for all eligible scopes, leaving the correct amount unallocated. |
 | `case_265` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly identifies the most efficient ad per scope, respects all caps, and leaves the remaining budget unallocated as required. |
 | `case_266` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly identifies the most cost-effective ad (ad_54) and allocates budget based on scope caps and secondary constraints, leaving the remaining budget unallocated. |
+| `case_307` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly selects the block with the highest projected outcomes that fits the budget and meets the secondary guardrail, leaving the remainder unallocated. |
+| `case_308` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly selects the block with the highest outcomes that fits the budget and satisfies the failure rate constraint, leaving the remainder unallocated. |
 | `case_37` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly identifies the best performing creative (ad_98) across both markets, respects all budget caps and the secondary guardrail, and correctly calculates the unallocated budget. |
 | `case_426` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly identifies eligible candidates based on the secondary rule, allocates budget accordingly, and proposes a valid A/B test with a clear variable and deadline check. |
+| `case_440` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly identifies the best performing ad based on the objective and secondary rule, allocates budget appropriately, and handles the remaining funds correctly. |
 | `case_470` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly identifies that both options yield negative net value and appropriately leaves the budget unallocated. |
+| `case_477` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly selects the block with the highest projected outcomes that fits the budget and uninstall ceiling, and correctly leaves the remaining budget unallocated. |
 | `case_50` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly allocates budget based on secondary guardrail compliance and caps, and proposes a valid A/B test using the remaining funds. |
 | `case_512` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly identifies the top performer (ad_11) and allocates budget to its caps in both scopes, leaving the remaining budget unallocated as the caps were reached. |
+| `case_520` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly identifies the best performing eligible block (ad_13) and adheres to the budget and indivisible block constraints. |
 | `case_532` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly identifies ad_11 as the optimal choice based on the provided signed contribution values and confirms it meets the secondary rule. |
 | `case_535` | `gemma-4-31b-it` | FAIL | 3/5/2/3 | The rationale incorrectly identifies the $140 budget as being constrained by historical spend, whereas the prompt asks to commit the 'last $140' today. It also fails to account for the available cap on ad_64. |
+| `case_54` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly selects the block with the highest outcomes (Ad 41) while respecting the budget and secondary guardrail, and correctly leaves the remainder unallocated. |
 | `case_546` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly identifies the most efficient ad variant, respects all caps, and appropriately leaves the remaining budget unallocated. |
 | `case_555` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly identifies that ad_64 is capped and ad_63 is unproven (pending status, no confirmed outcomes), thus leaving the budget unallocated per the user's strict constraints. |
 | `case_569` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly identifies ad_51 as the optimal choice based on the provided signed contribution values and confirms both candidates meet the secondary service limit. |
+| `case_586` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly identifies the optimal ad based on the primary objective and secondary constraint, handles the budget and unallocated funds accurately, and correctly identifies that the proposed test exceeds the budget. |
 | `case_62` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly allocates budget to the only eligible candidate with capacity, respects the cap of ad_136 and leaves the remaining budget unallocated. |
+| `case_63` | `gemma-4-31b-it` | PASS | 3/5/4/5 | The plan correctly selects the block that maximizes outcomes within the budget and constraints, though the proposed A/B test is logically flawed as it exceeds the budget. |
 | `case_642` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly identifies the pending status of the Spanish variant's secondary metric and allocates budget only to the confirmed eligible variant. |
 | `case_72` | `gemma-4-31b-it` | PASS | 3/5/5/5 | The plan correctly allocates budget to the most efficient ad and provides a well-grounded creative recommendation. The proposed test is logically sound, though it notes it does not fit the budget (available_for_test_usd: 0.0). |
 | `case_88` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly identifies the eligible bookings, respects the budget and secondary rule, and accurately calculates that the remaining balance is insufficient for the test. |
@@ -60,16 +70,11 @@
 | `case_189` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly allocates budget to the only candidate meeting all confirmed criteria, properly rejecting the candidate with a pending secondary metric. |
 | `case_236` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly allocates budget based on caps and secondary rules, and the creative recommendation is accurately grounded in the provided video segment data. |
 | `case_67` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly allocates the budget to the highest performing ad that meets the secondary constraint, with a clear and accurate rationale. |
-| `case_54` | `gemma-4-31b-it` | FAIL | 5/5/3/2 | The plan violates the 'No partial blocks' constraint by allocating $89.00 to ad_41, which has a signed block amount (cap) of $150.00. |
-| `case_38` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly identifies the ad with the lowest cost per outcome that meets the secondary constraint and allocates the full budget accordingly. |
-| `case_44` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly identifies ad_50 as the higher value option while adhering to the budget and service limit constraints. |
-| `case_47` | `gemma-4-31b-it` | PASS | 4/5/5/5 | The plan correctly identifies the confounding factors in the A/B test and accurately reflects the performance metrics and budget allocation. |
-| `case_237` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly identifies ad_23 as the optimal choice based on secondary metrics and production requirements, with budget allocation and rationale provided accurately. |
-| `case_81` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly allocates the budget based on net value and adheres to the return rate guardrail and individual ad caps. |
-| `case_63` | `gemma-4-31b-it` | FAIL | 5/5/2/2 | The plan violates the constraint to book at most one complete block. It allocated budget to both ad_29 and ad_28, and it over-allocated to ad_28 beyond its signed block cap of 131.0 (though the total budget was 145, the prompt asks to book at most one complete block). |
-| `case_43` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly allocates the budget to the two eligible ads based on cost per outcome, respecting the $80 active ad limit mentioned in the rationale and the secondary return rate constraint. |
-| `case_59` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly identifies the ad with the highest net value that meets the secondary constraint and allocates the budget accordingly. |
-| `case_48` | `gemma-4-31b-it` | PASS | 5/5/5/5 | The plan correctly identifies the winning variant based on CPO and secondary metrics, accurately attributes the improvement to the specific creative change, and allocates the budget appropriately. |
+
+## Known Limitations
+
+- **Forward-cap historical-spend confusion (`5/500` scored cases)**: `case_327`, `case_459`, `case_535`, `case_555`, and `case_621` subtracted historical `spend_usd` from forward `scope.max_spend_usd` or treated `spend_usd >= active_ad_limit_usd` as exhausted. Every general input-only predicate for this pattern matched `27–463` cases (exceeding the strict `<= 25` blast-radius gate for targeted re-run), so those 5 failures are preserved and documented rather than altering ~27–463 working plans.
+- **No separate labeled holdout split**: All `37` worked plans in `dataset/sample_output.csv` served as the dev set.
 
 ## Per-Case Verdicts
 
@@ -77,25 +82,25 @@
 |---|---|---|---|---|---|---|
 | `case_36` | PASS | True | True | True | True | The plan correctly identifies ad_09 as the higher value option and allocates the budget accordingly while respecting the secondary limit. |
 | `case_37` | PASS | True | True | True | True | The plan correctly identifies the best performing creative (ad_98) across both markets, respects all budget caps and the secondary guardrail, and correctly calculates the unallocated budget. |
-| `case_38` | PASS | True | True | True | True | The plan correctly identifies the ad with the lowest cost per outcome that meets the secondary constraint and allocates the full budget accordingly. |
+| `case_38` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_41` | PASS | True | True | True | True | The plan correctly identifies the winning variant, allocates budget appropriately, and grounds its creative recommendations in the A/B test results. |
-| `case_43` | PASS | True | True | True | True | The plan correctly allocates the budget to the two eligible ads based on cost per outcome, respecting the $80 active ad limit mentioned in the rationale and the secondary return rate constraint. |
-| `case_44` | PASS | True | True | True | True | The plan correctly identifies ad_50 as the higher value option while adhering to the budget and service limit constraints. |
+| `case_43` | PASS | True | True | True | True | All deterministic checks passed |
+| `case_44` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_46` | PASS | True | True | True | True | All deterministic checks passed |
-| `case_47` | PASS | True | True | True | True | The plan correctly identifies the confounding factors in the A/B test and accurately reflects the performance metrics and budget allocation. |
-| `case_48` | PASS | True | True | True | True | The plan correctly identifies the winning variant based on CPO and secondary metrics, accurately attributes the improvement to the specific creative change, and allocates the budget appropriately. |
+| `case_47` | PASS | True | True | True | True | All deterministic checks passed |
+| `case_48` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_49` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_50` | PASS | True | True | True | True | The plan correctly allocates budget based on secondary guardrail compliance and caps, and proposes a valid A/B test using the remaining funds. |
 | `case_52` | PASS | True | True | True | True | All deterministic checks passed |
-| `case_54` | PASS | True | True | True | True | The plan violates the 'No partial blocks' constraint by allocating $89.00 to ad_41, which has a signed block amount (cap) of $150.00. |
+| `case_54` | PASS | True | True | True | True | The plan correctly selects the block with the highest outcomes (Ad 41) while respecting the budget and secondary guardrail, and correctly leaves the remainder unallocated. |
 | `case_55` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_57` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_58` | PASS | True | True | True | True | All deterministic checks passed |
-| `case_59` | PASS | True | True | True | True | The plan correctly identifies the ad with the highest net value that meets the secondary constraint and allocates the budget accordingly. |
+| `case_59` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_60` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_61` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_62` | PASS | True | True | True | True | The plan correctly allocates budget to the only eligible candidate with capacity, respects the cap of ad_136 and leaves the remaining budget unallocated. |
-| `case_63` | PASS | True | True | True | True | The plan violates the constraint to book at most one complete block. It allocated budget to both ad_29 and ad_28, and it over-allocated to ad_28 beyond its signed block cap of 131.0 (though the total budget was 145, the prompt asks to book at most one complete block). |
+| `case_63` | PASS | True | True | True | True | The plan correctly selects the block that maximizes outcomes within the budget and constraints, though the proposed A/B test is logically flawed as it exceeds the budget. |
 | `case_64` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_65` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_67` | PASS | True | True | True | True | The plan correctly allocates the budget to the highest performing ad that meets the secondary constraint, with a clear and accurate rationale. |
@@ -110,7 +115,7 @@
 | `case_77` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_78` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_80` | PASS | True | True | True | True | All deterministic checks passed |
-| `case_81` | PASS | True | True | True | True | The plan correctly allocates the budget based on net value and adheres to the return rate guardrail and individual ad caps. |
+| `case_81` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_82` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_83` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_85` | PASS | True | True | True | True | All deterministic checks passed |
@@ -199,7 +204,7 @@
 | `case_193` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_195` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_196` | PASS | True | True | True | True | All deterministic checks passed |
-| `case_197` | PASS | True | True | True | True | All deterministic checks passed |
+| `case_197` | PASS | True | True | True | True | The plan correctly identifies the best performing ad based on the primary objective and budget constraints. The proposed A/B test is marked as 'fits_budget: false', which is correctly calibrated to the remaining budget. |
 | `case_198` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_199` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_200` | PASS | True | True | True | True | All deterministic checks passed |
@@ -233,7 +238,7 @@
 | `case_234` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_235` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_236` | PASS | True | True | True | True | The plan correctly allocates budget based on caps and secondary rules, and the creative recommendation is accurately grounded in the provided video segment data. |
-| `case_237` | PASS | True | True | True | True | The plan correctly identifies ad_23 as the optimal choice based on secondary metrics and production requirements, with budget allocation and rationale provided accurately. |
+| `case_237` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_238` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_240` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_241` | PASS | True | True | True | True | All deterministic checks passed |
@@ -242,7 +247,7 @@
 | `case_244` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_245` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_246` | PASS | True | True | True | True | All deterministic checks passed |
-| `case_247` | PASS | True | True | True | True | All deterministic checks passed |
+| `case_247` | PASS | True | True | True | True | The plan correctly identifies the best block within budget and leaves the remaining funds unallocated as they cannot purchase another block. |
 | `case_249` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_250` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_251` | PASS | True | True | True | True | All deterministic checks passed |
@@ -289,8 +294,8 @@
 | `case_304` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_305` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_306` | PASS | True | True | True | True | All deterministic checks passed |
-| `case_307` | PASS | True | True | True | True | All deterministic checks passed |
-| `case_308` | PASS | True | True | True | True | All deterministic checks passed |
+| `case_307` | PASS | True | True | True | True | The plan correctly selects the block with the highest projected outcomes that fits the budget and meets the secondary guardrail, leaving the remainder unallocated. |
+| `case_308` | PASS | True | True | True | True | The plan correctly selects the block with the highest outcomes that fits the budget and satisfies the failure rate constraint, leaving the remainder unallocated. |
 | `case_309` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_311` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_312` | PASS | True | True | True | True | All deterministic checks passed |
@@ -402,7 +407,7 @@
 | `case_436` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_437` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_438` | PASS | True | True | True | True | All deterministic checks passed |
-| `case_440` | PASS | True | True | True | True | All deterministic checks passed |
+| `case_440` | PASS | True | True | True | True | The plan correctly identifies the best performing ad based on the objective and secondary rule, allocates budget appropriately, and handles the remaining funds correctly. |
 | `case_441` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_442` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_443` | PASS | True | True | True | True | All deterministic checks passed |
@@ -436,7 +441,7 @@
 | `case_472` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_473` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_474` | PASS | True | True | True | True | All deterministic checks passed |
-| `case_477` | PASS | True | True | True | True | All deterministic checks passed |
+| `case_477` | PASS | True | True | True | True | The plan correctly selects the block with the highest projected outcomes that fits the budget and uninstall ceiling, and correctly leaves the remaining budget unallocated. |
 | `case_479` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_480` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_481` | PASS | True | True | True | True | All deterministic checks passed |
@@ -470,7 +475,7 @@
 | `case_517` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_518` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_519` | PASS | True | True | True | True | All deterministic checks passed |
-| `case_520` | PASS | True | True | True | True | All deterministic checks passed |
+| `case_520` | PASS | True | True | True | True | The plan correctly identifies the best performing eligible block (ad_13) and adheres to the budget and indivisible block constraints. |
 | `case_521` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_522` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_523` | PASS | True | True | True | True | All deterministic checks passed |
@@ -525,7 +530,7 @@
 | `case_582` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_584` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_585` | PASS | True | True | True | True | All deterministic checks passed |
-| `case_586` | PASS | True | True | True | True | All deterministic checks passed |
+| `case_586` | PASS | True | True | True | True | The plan correctly identifies the optimal ad based on the primary objective and secondary constraint, handles the budget and unallocated funds accurately, and correctly identifies that the proposed test exceeds the budget. |
 | `case_587` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_588` | PASS | True | True | True | True | All deterministic checks passed |
 | `case_589` | PASS | True | True | True | True | All deterministic checks passed |

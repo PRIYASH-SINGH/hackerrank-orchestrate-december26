@@ -8,7 +8,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from agent.packer import CaseEvidencePacket
+from agent.packer import CaseEvidencePacket, is_indivisible_block_case
 from schema import validate_output_row
 
 
@@ -71,6 +71,26 @@ def validate_plan(row: dict[str, Any], packet: CaseEvidencePacket) -> Validation
         cap = eligible_caps.get(sid)
         if cap is not None and total > float(cap) + 1e-6:
             errors.append(f"Total allocation ${total} in {sid} exceeds scope max_spend_usd ${cap}.")
+
+    if is_indivisible_block_case(packet.question, packet.active_ad_limits):
+        if len(allocs) > 1:
+            errors.append(
+                f"Indivisible-block request allows at most one complete block (booked {len(allocs)})."
+            )
+        for a in allocs:
+            sid = a["scope"]["scope_id"]
+            aid = a["ad_variant_id"]
+            amt = float(a["allocation_usd"])
+            if amt <= 0:
+                continue
+            if (sid, aid) not in active_limits:
+                errors.append(
+                    f"Indivisible-block request requires a signed block limit for ({aid}, {sid})."
+                )
+            elif abs(amt - active_limits[(sid, aid)]) > 1e-2:
+                errors.append(
+                    f"Partial block not allowed for ({aid}, {sid}): allocated ${amt} != signed block amount ${active_limits[(sid, aid)]}."
+                )
 
     # 2. Check decision_metrics_json exact match against deterministically computed candidate_metrics.
     dms = json.loads(row["decision_metrics_json"])

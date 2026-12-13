@@ -106,12 +106,12 @@ Running `code/evaluation/main.py --scored --judge-limit 40` writes two reports f
    - Synthetic future-row injection (`reported_on > as_of`) confirms zero leakage.
    - Pending secondary metric injection (`NULL`) confirms fail-safe unallocated shift.
    - Ineligible scope perturbation confirms zero spend placed on blocked scopes.
-3. **LLM-as-a-Judge (`judge.py`, `gemma-4-31b-it` — *indicative only*) — `37/40` PASS**:
-   - Graded a stratified 40-case sample (**all 25 repaired cases** + 15 varied cases across D10 net value, A/B, pending guardrails, and video) using a compact `<2,500`-token prompt outside the Flash-Lite planner family (`comparison=4.83`, `creative=4.95`, `rationale=4.80`, `failsafe=4.80` mean /5). Explicitly labeled **indicative only**.
+3. **LLM-as-a-Judge (`judge.py`, `gemma-4-31b-it` — *indicative only*) — `39/40` PASS**:
+   - Graded a stratified 40-case sample (repaired cases + all 10 indivisible-block cases + varied cases across D10 net value, A/B, pending guardrails, and video) using a compact `<2,500`-token prompt outside the Flash-Lite planner family (`comparison=4.75`, `creative=4.95`, `rationale=4.88`, `failsafe=4.95` mean /5). Explicitly labeled **indicative only**.
 4. **37-Sample Dev Benchmark (`sample_benchmark.py` — *dev-set only*)**:
    - Reported for engineering progression (`Phase 3` baseline -> `Phase 4` `planner_v2.txt` improvement across 37 `sample_output.csv` rows), explicitly labeled **dev-set only (no separate holdout)**.
 5. **Usage Telemetry (`evaluation/usage_report.md`)**:
-   - Reconciles all **529** live planner/repair calls across the 500 scored traces (`25` canary cases = `29` calls / `3` repairs / `1` strong escalation; `475` resumed cases = `500` calls / `22` repairs / `3` strong escalations; `0` fallbacks; `2,432,736` total tokens).
+   - Reconciles all **529** live planner/repair calls across the final 500 scored traces (`gemini-3.5-flash-lite=260`, `gemini-3.1-flash-lite=265`, `gemini-4-hydrogen=4`; `25` repairs, `4` strong escalations, `0` fallbacks; `2,434,623` total tokens). Note: the 10-case Phase 5B-fix targeted rerun replaced the 10 indivisible-block traces cleanly (`10` live calls, `0` repairs, `0` fallbacks), leaving all 490 other rows byte-identical.
 
 ---
 
@@ -125,8 +125,8 @@ Running `code/evaluation/main.py --scored --judge-limit 40` writes two reports f
 
 ## 7. Honest Limitations
 
-- **3 Gemma 4 Judge Failures (real planner defects confirmed on trace inspection)**:
-  1. **Indivisible block booking (`case_54`, `case_63` — real planner defects)**: Prompt rules required booking *"at most one complete block at its signed amount. No partial blocks"* and projecting block outcomes via `floor(block_quote / historical_spend * outcomes)`. Cap waterfalling in `planner_v2.txt` split budget across two ads/partial blocks (`$71 + $89` on `case_54`; `$62 + $83` on `case_63`), and rate ranking missed larger higher-yield blocks. Deterministically affects **10/500** scored indivisible-block requests (**2/10** with multi/partial-block violations; **8/10** selecting the smaller single block by rate instead of projected total).
-  2. **Forward vs cumulative cap confusion (`case_535` — real planner defect)**: Subtracted historical `spend_usd` (`$99.16`) from `scope_605.max_spend_usd` (`$140.0`) and treated `ad_64` (`$99.16 > $70.0`) as exhausted, leaving `$99.16` unallocated despite `max_spend_usd` caps being forward-only allocations. Deterministically identified in **5/500** rationales (`case_327`, `case_459`, `case_535`, `case_555`, `case_621`).
-- **Gemma 4 Judge Caveat**: `gemma-4-31b-it` runs under compact `<2,500`-token prompts (`16K` TPM limit) and is treated as **indicative only**—for instance, on `case_63` it correctly caught the block-rule violation but misstated `$83.0` as *"beyond its signed block cap of 131.0"* when `$83.0 < $131.0` was actually a partial block.
+- **Known Residual Failures (5/500 Forward vs Cumulative Cap Confusion)**:
+  - On `case_327`, `case_459`, `case_535`, `case_555`, and `case_621`, the planner subtracted historical `spend_usd` from forward `scope.max_spend_usd` or treated `spend_usd >= active_ad_limit_usd` as exhausted (even though `problem_statement.md` and all `37/37` sample rows confirm caps are forward-only). Every general input-only predicate for this pattern matched `27–463` scored cases (exceeding our strict `<= 25` targeted rerun gate), so `(b)` was intentionally excluded to preserve `490/500` byte-identical rows, and these 5 cases remain documented as a known limitation.
+  - **Resolved Defect**: The earlier `10/500` indivisible-block defects (`case_54`, `case_63` multi/partial blocks plus `8` rate-ranked smaller-block selections) were fixed via `validator.py` hard checks + `packer.py` `block_projected_outcomes` (`39/40` judge PASS, `10/10` block cases passing).
+- **Gemma 4 Judge Caveat**: `gemma-4-31b-it` runs under compact `<2,500`-token prompts (`16K` TPM limit) and is treated as **indicative only** (without explicit `spend_usd` and `block_projected_outcomes` fields in `_compact_judge_prompt`, even Gemma initially flagged valid projected-block selections).
 - **No Held-Out Labeled Validation Split**: All 37 labeled rows in `dataset/sample_output.csv` were used as the Phase 3–4 dev set; 500-case scored quality rests on 100% deterministic audits, adversarial perturbations, and the 40-case indicative judge subset.
