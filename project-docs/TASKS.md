@@ -54,7 +54,8 @@
 - [x] Run Evaluator (`--scored --judge-limit 40`) -> final `evaluation.md` & `usage_report.md` (with canary/resumed reconciliation & dev-set/indicative labels)
 - [x] Failure analysis on 3 Gemma 4 fails (`case_535`, `case_54`, `case_63`) & authored `code/README.md`
 - [x] Phase 5B-fix: indivisible-block validator/packer fix (`10/500` targeted rerun, `<=25` gate, `490` byte-identical, `500/500` hard/temporal/grounding, `39/40` Gemma 4 indicative judge pass; `D18` logged)
-- [ ] Package `code.zip` & `chat_transcript.zip` and verify submission artifacts
+- [x] Packaging Step 1/3: honest judge timeline/scope disclosures in `evaluation.md` & `code/README.md`, built & verified `code.zip`, and 0-hit secret scan (including full git history)
+- [ ] Packaging Step 2–3/3: export agent traces (`agent-trace.zip`), package `chat_transcript.zip`, and verify submission artifacts
 
 ## Phase 5 — Evaluator
 - [ ] Hard-constraint checks

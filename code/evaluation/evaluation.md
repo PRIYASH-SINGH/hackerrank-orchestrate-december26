@@ -73,6 +73,11 @@
 
 ## Known Limitations
 
+- **Judge Timeline & Prompt Disclosure (`gemma-4-31b-it`, indicative only)**:
+  1. **Pre-fix scored run (`37/40` PASS, mean `4.83/4.95/4.80/4.80`)**: Failed on `case_54`, `case_63` (indivisible-block partial splits), and `case_535` (historical-spend cap subtraction).
+  2. **Post-10-case-fix run before updating `judge.py` (`30/40` PASS, mean `4.53/4.95/4.25/4.95`)**: Deterministically passed `500/500`, but `_compact_judge_prompt` omitted `spend_usd` and `block_projected_outcomes`, causing Gemma 4 to falsely flag `9/10` fixed block cases (`case_54`, `case_63`, `case_197`, `case_247`, `case_307`, `case_308`, `case_440`, `case_520`, `case_586`; `case_477` hit `gemma-4-26b-a4b-it`) as contradicting raw outcome counts.
+  3. **Post-fix run after adding `spend_usd` and `block_projected_outcomes` to `judge.py` (`39/40` PASS, mean `4.75/4.95/4.88/4.95`)**: `10/10` indivisible-block cases PASS; only `case_535` fails.
+- **Indivisible-Block Verification Scope**: Verified strictly against `problem_statement.md` and the request / `ad_limits` contract, because the 37 dev samples in `dataset/sample_marketing_requests.csv` / `sample_output.csv` contain **zero** indivisible-block cases.
 - **Forward-cap historical-spend confusion (`5/500` scored cases)**: `case_327`, `case_459`, `case_535`, `case_555`, and `case_621` subtracted historical `spend_usd` from forward `scope.max_spend_usd` or treated `spend_usd >= active_ad_limit_usd` as exhausted. Every general input-only predicate for this pattern matched `27–463` cases (exceeding the strict `<= 25` blast-radius gate for targeted re-run), so those 5 failures are preserved and documented rather than altering ~27–463 working plans.
 - **No separate labeled holdout split**: All `37` worked plans in `dataset/sample_output.csv` served as the dev set.
 
